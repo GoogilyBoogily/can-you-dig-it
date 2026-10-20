@@ -91,8 +91,6 @@ export const describePicks = (index: ProfileIndex, picks: Picks) => {
 // stay in slot 0: the Standard nozzle. A High Flow nozzle keeps the preset's own.
 const TRANSLUCENT_LAYER = 0.2, TRANSLUCENT_SPEED = 20;
 const translucentLineWidth = (nozzle: number) => nozzle === 0.4 ? 0.5 : nozzle + 0.02;
-/** mm³/s the translucent settings extrude at on this nozzle, for a time estimate. */
-export const translucentFeed = (nozzle: number) => translucentLineWidth(nozzle) * TRANSLUCENT_LAYER * TRANSLUCENT_SPEED;
 
 function translucentOverrides(machine: Machine, process: Process, filament: Filament) {
   const nozzle = Number(machine.nozzle);

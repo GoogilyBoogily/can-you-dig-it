@@ -28,7 +28,6 @@
 import Module from "manifold-3d";
 import type { Manifold as M } from "manifold-3d";
 import { DEFAULTS, Geo, solve, laneOf, buildDeck, buildWall, buildEndWall, buildLip, splitDeck, splitWall, buildCover, buildLanePlates } from "./src/geometry";
-import { K } from "./src/model";
 import { buildSeamKey, wallSeamHeights, coverSeamPositions, endWallTabPositions } from "./src/features/joints";
 import { lay, platePose } from "./src/features/pose";
 import { pack, threeMf, meshDataOf, inspectMesh } from "./src/export";

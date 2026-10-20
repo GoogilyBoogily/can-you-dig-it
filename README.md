@@ -106,30 +106,14 @@ lane in the intended material/process and support loaded organizers underneath.
 Deploys to GitHub Pages from `main` via `.github/workflows/pages.yml`
 (Settings → Pages → Source: GitHub Actions).
 
-## Layout
+## Development guides
 
-    src/model.ts      product options, dimensions, constants and shared contracts
-    src/kernel.ts     Manifold operations and scoped WASM shape ownership
-    src/queue.ts      shared can capacity, minimum lane length and positions
-    src/layout.ts     tier roles, deck variants and joint layout rules
-    src/assembly.ts   part identities, quantities and assembly placements
-    src/features/    reusable joints, poses, lattice, rounds and Gridfinity units
-    src/geometry.ts   composes the required parts from the assembly manifest
-    src/mixed-geometry.ts explicit mixed-stack sources and retained connection parts
-    src/shared-walls.ts pure boundary compatibility, joint allocation and print fit
-    src/shared-joint-planner.ts bounded joint/cut constraint search for flat split lanes
-    src/shared-wall-geometry.ts shared dividers and coordinated two-sided stack parts
-    src/rows.ts       independent row height/span/alignment and exact shelf fit
-    src/row-transitions.ts explicit carrier, docking-shoe and concealed-key plans
-    src/row-transition-geometry.ts physical transition parts from those plans
-    src/rows-geometry.ts row manifest sources, including matching upper-wall receivers
-    src/solver.ts     shelf W×D×H + can → ranked layouts (pure arithmetic)
-    src/export.ts     mesh validation, shared-geometry packing, STL and multi-plate 3MF
-    src/estimate.ts   approximate filament use from resolved print settings
-    src/worker.ts     runs geometry, estimates and export off the UI thread
-    src/viewer.ts     three.js instances for assemblies, cans and plate placements
-    src/main.ts       form → solver → worker → viewer / downloads; state in the URL hash
-    ref.ts            builds ref.json: volumes/bounds pinned by test/regress.test.ts
+See the [architecture map](.claude/skills/maintaining-can-you-dig-it/references/architecture.md)
+for uniform, mixed-stack and Custom-row ownership, and the
+[verification guide](.claude/skills/maintaining-can-you-dig-it/references/verification.md)
+for checks and relevant tests. [Open questions](docs/open-questions.md) tracks
+remaining print trials and known limits. Completed plans and the UX audit are
+preserved in the [documentation archive](docs/archive/README.md).
 
 ## The parts
 

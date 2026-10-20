@@ -1,5 +1,20 @@
 # Hardening and completion plan (2026-09-30)
 
+> **Reconciled 2026-10-20; historical plan with open physical gates.** The
+> recorded arena, worker recovery, size cap, manufacturing checks, shelf-headroom,
+> gang-width and import-boundary fixes have landed. The old plate-number/process
+> print gate below is not a current print prescription; generate the current
+> coupon and manifest, then use the intended recorded process.
+>
+> Current open items live in [open questions](../../open-questions.md): coupon/lane
+> fit and loaded trials, rear-load bracing/headroom, clear-PETG tile decisions,
+> profile-aware estimate calibration, bed-axis effects and even-tier rear-load
+> ranking, the deferred C2 seam-block re-evaluation and the unverified C3 wider
+> overhang/islands sweep. Test suggestions and other geometry/refactor proposals require
+> fresh source/contract review before adoption. The inaccurate no-overhang-exception
+> wording is corrected in current guidance; magnet ceilings remain an intended
+> bridge exception. This is not a declaration that every old task is complete.
+
 Baseline: `bun run check` clean, `bun test test/` 860 pass, `bun run test:ui` 31 pass (run twice, no
 flakes). Built from five read-only discovery audits (spec status, geometry/solver bug hunt, trust
 boundaries, tests/CI, open-questions triage), then attacked by three adversarial audits
@@ -139,6 +154,22 @@ B10. **Docs (was Phase 6).**
     - `open-questions.md` prune waits for the print (half its items are print-answered).
 
 ## Track C — after the print
+
+**C2/C3 status, 2026-10-20:** C2's proposed seam-block formula has not been adopted.
+Current `tonguesOf` reserves each seam at `seam ± tabClear` and also reserves all
+pin positions; the current gang regression expects tongues on both halves from
+292 mm, rather than the old proposed 293 mm threshold. The old chip report needs
+re-evaluation against today's snap, seam and multi-section geometry before any
+change; it is deferred, not resolved. Owner decision #6 remains recorded below.
+
+C3's complete requested property matrix has not been established by a retained
+qualification record. Current snapshot overhang/islands checks cover nominal and
+fit 0.3 parts, including rear-load and Gridfinity variants; the broader generation
+sweep checks connected valid parts at other dimension endpoints. Those checks do
+not by themselves establish the exact C3 overhang/islands matrix. That wider sweep
+remains deferred/unverified after C2 re-evaluation. Both follow-ups are explicit in
+[open questions](../../open-questions.md#reconciled-maintenance-follow-ups-2026-10-20).
+No geometry or test threshold changes are part of documentation cleanup.
 
 C1. Act on the print (open-questions Next steps 2): rung strip (fit-calibration spec) if joints
     bind or rattle evenly; stop `pack()` turning decks and side walls if only far ears miss;

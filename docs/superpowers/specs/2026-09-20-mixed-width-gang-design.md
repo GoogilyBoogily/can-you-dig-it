@@ -1,5 +1,13 @@
 # A second can on the shelf
 
+> **Superseded historical proposal, 2026-10-20.** The disconnected two-gang
+> approach, old rib/clip mechanics and optional second-can schema below were not
+> adopted. Production uses ordered independent stacks with real retained-wall
+> splines or compatible shared boundaries; Custom rows use explicit support parts.
+> See [current behavior](../../../README.md) and the
+> [architecture map](../../../.claude/skills/maintaining-can-you-dig-it/references/architecture.md).
+> Preserve this proposal as design history, not an implementation backlog.
+
 A "Second can" block on the form. On, the solver fills the shelf's width with two lane
 types side by side - so many of the first can, so many of the second - and the build,
 plates, viewer and files carry both. No geometry changes: the two types are two gangs

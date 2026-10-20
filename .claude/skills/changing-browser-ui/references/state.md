@@ -36,6 +36,14 @@ resets the form and restores persistent profile before applying incoming picks.
 an incoming fragment before `hashchange` runs. Share flushes current state before
 copying; do not replace that with per-keystroke history writes.
 
+Uniform, mixed and Custom-row links have separate parsers. Ordinary mixed links
+use v3; sharing requests use v4, while older mixed versions keep sharing off.
+Custom rows require strict v5/mode=rows with explicit sharing/top-cover flags.
+Preserve valid row/stack JSON when one flag is malformed, but block its build and
+hash writes until that specific checkbox is changed. Mode changes preserve the
+mixed sharing choice; incoming legacy links reset it. See `hash-navigation`,
+`shared-walls`, `independent-rows` and `row-recovery-and-guidance` browser tests.
+
 Profile bytes are stored as version-2 base64 (`src/profile.ts`). A parsed config
 recognizing some catalogue names is not permission to replace a custom profile
 with a newly composed one. Keep arbitrary imported bytes unchanged.

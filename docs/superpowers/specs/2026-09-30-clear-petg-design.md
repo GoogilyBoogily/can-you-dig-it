@@ -1,5 +1,19 @@
 # Clear PETG: what the MakerWorld "Clear as glass" profile changes
 
+> **Current-status amendment, 2026-10-20.** D1 (0.1 versus 0.2 mm layers) and
+> D2 (265 versus 270 °C nozzle) remain open pending the P2S tile comparison; D3's
+> 60 °C bed overrides are already implemented. Historical reasoning below refers
+> to an app hours line retired on 2026-10-15 and `translucentFeed`, removed as unused
+> on 2026-10-20. Neither is a current implementation target.
+>
+> If D1 changes after the trial, update `TRANSLUCENT_LAYER` in `src/profiles.ts`
+> and review the existing layer-height assertions in `test/profiles.test.ts`
+> (currently lines 93 and 141) with the new decision. Those profile assertions
+> remain intact. D2 affects the PETG nozzle overrides and their existing assertions.
+> Obtain actual print time from the slicer; do not restore an app hours estimate
+> or alter geometry/reference snapshots for these process decisions. The dated
+> plan and measurements below are preserved as history.
+
 Status: D3 (bed 60 °C) built 2026-09-30. D1 and D2 wait on a tile test on the P2S (see Test plan).
 
 Source: https://makerworld.com/en/models/725342-clear-as-glass-petg, file

@@ -68,7 +68,6 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
 .stack-depth output { grid-row: 1; grid-column: 2; color: var(--ink); font-size: 14px; text-align: right; }
 .stack-depth .hint { margin: 0; font-size: 11px; }
 .stack-card input, .stack-card select { min-width: 0; width: 100%; }
-.stack-card .stack-tiers { margin-top: 8px; }
 .stack-options { margin-top: 10px; font-size: 13px; }
 .stack-options summary { cursor: pointer; color: var(--ink); }
 .stack-options[open] summary { margin-bottom: 8px; }

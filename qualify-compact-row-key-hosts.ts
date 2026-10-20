@@ -4,7 +4,6 @@
 import { mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
-import type { Manifold } from 'manifold-3d';
 import { DEFAULTS, K, type IndependentRowsBuildRequest, type Vec3 } from './src/model';
 import { resolveIndependentRows } from './src/rows';
 import { buildIndependentRowsGeometry } from './src/rows-geometry';

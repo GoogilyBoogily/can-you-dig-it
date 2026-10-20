@@ -6,7 +6,6 @@ import { clearanceOf, seamKeyFrameHalfWidth } from "./features/joints";
 import { sharedCoverFingerHalfWidth } from "./features/shared-wall";
 
 type SiteKind = "primary-ear" | "follower-ear" | "primary-pin" | "follower-pin";
-interface Site { kind: SiteKind; position: number; halfWidth: number }
 interface Difference { from: number; to: number; distance: number }
 const EPSILON = 1e-8;
 const gridCeiling = (value: number) => Math.ceil(value * 10 - EPSILON);

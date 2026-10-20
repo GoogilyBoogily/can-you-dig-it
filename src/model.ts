@@ -68,7 +68,7 @@ export const DEFAULTS: Options = {
 
 // fixed design constants
 export const K = {
-  deckLo: 4, topgap: 2, slack: 8, lipH: 20, edgeR: 3,
+  deckLo: 4, topgap: 2, lipH: 20,
   lipInset: 8, // the lip pockets, and the first can, this far in from the deck start
   minimalT: 2.5, // the minimal design's fins, ties and end ties
   padRise: 4, // the recess frame, and every field but hex, starts this far above the ear notch

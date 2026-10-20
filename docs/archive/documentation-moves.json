@@ -1,0 +1,207 @@
+{
+  "sourceRevision": "053d001",
+  "date": "2026-10-20",
+  "scope": "Documentation archival; original UX package bytes preserved. Execution plans add the recorded status banner after their first heading.",
+  "files": [
+    {
+      "originalPath": "docs/superpowers/plans/2026-09-20-feature-library.md",
+      "archivedPath": "docs/archive/plans/2026-09-20-feature-library.md",
+      "originalSha256": "6d3e16ba234f43eaa7ae725298ddbf0413e7f191db2e83ac00b6e4e0ae7acd1a",
+      "archivedSha256": "5fa7cc03c8c1f15456d70948bf8f8a760ba2b9fa3686197532337662d70c37ac",
+      "addedStatusBanner": "> **Archived execution plan, 2026-10-20.** Implementation is complete; the steps\n> below preserve the original instructions and are not a current work queue.\n> Current ownership and verification live in the [architecture map](../../../.claude/skills/maintaining-can-you-dig-it/references/architecture.md)\n> and [verification guide](../../../.claude/skills/maintaining-can-you-dig-it/references/verification.md).\n> See the [archive index](../README.md) for scope and restoration.\n\n"
+    },
+    {
+      "originalPath": "docs/superpowers/plans/2026-10-11-snap-joins.md",
+      "archivedPath": "docs/archive/plans/2026-10-11-snap-joins.md",
+      "originalSha256": "e66b9ecc3fc0551cba5e44dcecc88085029cd1c623ad559b48f7a9c3ae44aa9b",
+      "archivedSha256": "d1f48746e2097001eae31cecdc080c4e367c588d91a1e75304416582b36b16d1",
+      "addedStatusBanner": "> **Archived execution plan, 2026-10-20.** Implementation is complete; the steps\n> below preserve the original instructions and are not a current work queue.\n> Current ownership and verification live in the [architecture map](../../../.claude/skills/maintaining-can-you-dig-it/references/architecture.md)\n> and [verification guide](../../../.claude/skills/maintaining-can-you-dig-it/references/verification.md).\n> The original top-lifting goal was superseded on 2026-10-15: support loaded\n> assemblies underneath; current joint fit and loaded strength remain unqualified.\n> See the [archive index](../README.md) for scope and restoration.\n\n"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/00-scope.md",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/00-scope.md",
+      "originalSha256": "b17df08a2a37b1c89d10184bf28d781c757a55a9d92c557b3b63ad17558b4c42",
+      "archivedSha256": "b17df08a2a37b1c89d10184bf28d781c757a55a9d92c557b3b63ad17558b4c42"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/01-evidence.md",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/01-evidence.md",
+      "originalSha256": "17f2637dc949402b9ed8a93c90ff4230ba8e49962cf06ed8755283bfe370873f",
+      "archivedSha256": "17f2637dc949402b9ed8a93c90ff4230ba8e49962cf06ed8755283bfe370873f"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/02-scorecard.md",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/02-scorecard.md",
+      "originalSha256": "36e59d7c3772bb448634759e6e27a6c60e38cfc19121985819c9c4fcb6e6a6f6",
+      "archivedSha256": "36e59d7c3772bb448634759e6e27a6c60e38cfc19121985819c9c4fcb6e6a6f6"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/03-verdict.md",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/03-verdict.md",
+      "originalSha256": "d6dff8e4dd87bdaffe5687e29c3fd7993a943fe23642eb0a0cd2a5d062ece85a",
+      "archivedSha256": "d6dff8e4dd87bdaffe5687e29c3fd7993a943fe23642eb0a0cd2a5d062ece85a"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/04-handoff-prompt.md",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/04-handoff-prompt.md",
+      "originalSha256": "12d237bdabb4de6f5c4780f19fe0e49f4f10c26f7eb19bdd2a69cdff454d6ab8",
+      "archivedSha256": "12d237bdabb4de6f5c4780f19fe0e49f4f10c26f7eb19bdd2a69cdff454d6ab8"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/05-verification.md",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/05-verification.md",
+      "originalSha256": "32ca503abdd10ffff8f1c0c76bb2bcf8d69c073a26b1cb11154c7936f2df5e7e",
+      "archivedSha256": "32ca503abdd10ffff8f1c0c76bb2bcf8d69c073a26b1cb11154c7936f2df5e7e"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/06-implementation-plan.md",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/06-implementation-plan.md",
+      "originalSha256": "5bffc3214ecf670e952ff750d964e326945b03cc3ccc7b441f14f1d59b8f0aa8",
+      "archivedSha256": "5bffc3214ecf670e952ff750d964e326945b03cc3ccc7b441f14f1d59b8f0aa8"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/07-implementation-result.md",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/07-implementation-result.md",
+      "originalSha256": "229bd0584933fd388fadc5ba10b8edc77749f9792a08a4acc42223d2a232b1da",
+      "archivedSha256": "229bd0584933fd388fadc5ba10b8edc77749f9792a08a4acc42223d2a232b1da"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/copy-findings.md",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/copy-findings.md",
+      "originalSha256": "8173c489678015112806d838d35a7a1cdb1b7c47aef5cf0b66e7a801e47c0f98",
+      "archivedSha256": "8173c489678015112806d838d35a7a1cdb1b7c47aef5cf0b66e7a801e47c0f98"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/copy-inventory.md",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/copy-inventory.md",
+      "originalSha256": "d3a76b1c48ab30d8079413b538fdbec1c697a33b3e45ef3043d46bd11733a832",
+      "archivedSha256": "d3a76b1c48ab30d8079413b538fdbec1c697a33b3e45ef3043d46bd11733a832"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/evidence/desktop-dark.png",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/evidence/desktop-dark.png",
+      "originalSha256": "970c623b4378e6885d231a66b21904e348a0b44463b8ea107e59c3ee02ab1887",
+      "archivedSha256": "970c623b4378e6885d231a66b21904e348a0b44463b8ea107e59c3ee02ab1887"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/evidence/desktop-empty.png",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/evidence/desktop-empty.png",
+      "originalSha256": "103b72c5591f5a40d744f74af4daa8066b96d33a10d126525ccd03bb51991e76",
+      "archivedSha256": "103b72c5591f5a40d744f74af4daa8066b96d33a10d126525ccd03bb51991e76"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/evidence/desktop-light.png",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/evidence/desktop-light.png",
+      "originalSha256": "149948d86f509fbc1991c2b1b20a43f6e67fe7bd9fbecb22e5dad2e8014c74d6",
+      "archivedSha256": "149948d86f509fbc1991c2b1b20a43f6e67fe7bd9fbecb22e5dad2e8014c74d6"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/evidence/desktop-mixed.png",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/evidence/desktop-mixed.png",
+      "originalSha256": "7bf46960c52e9b72451667ce2a72c0c36ac5bdde5a3ac2c95851b6f6baf6d93e",
+      "archivedSha256": "7bf46960c52e9b72451667ce2a72c0c36ac5bdde5a3ac2c95851b6f6baf6d93e"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/evidence/desktop-uniform.png",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/evidence/desktop-uniform.png",
+      "originalSha256": "276ab5448c5e306f40f9819f15693747d61f52f10e792c8fc229dab1b5f59d20",
+      "archivedSha256": "276ab5448c5e306f40f9819f15693747d61f52f10e792c8fc229dab1b5f59d20"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/evidence/implementation/desktop-dark-printer.png",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/evidence/implementation/desktop-dark-printer.png",
+      "originalSha256": "462ef77f692435bc47a91e522d5667514e64241203bb495d8dddc56f589196a5",
+      "archivedSha256": "462ef77f692435bc47a91e522d5667514e64241203bb495d8dddc56f589196a5"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/evidence/implementation/desktop-light.png",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/evidence/implementation/desktop-light.png",
+      "originalSha256": "59c0010d43b295d1d603543db580f46546a67dc5c1706bb7569de6f234c1f577",
+      "archivedSha256": "59c0010d43b295d1d603543db580f46546a67dc5c1706bb7569de6f234c1f577"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/evidence/implementation/measurements.json",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/evidence/implementation/measurements.json",
+      "originalSha256": "57f49452a0d451a6dc756aef1ca0fd341471bf782ec7a03c5bf95bdf7cbd9fec",
+      "archivedSha256": "57f49452a0d451a6dc756aef1ca0fd341471bf782ec7a03c5bf95bdf7cbd9fec"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/evidence/implementation/phone-dark-preview.png",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/evidence/implementation/phone-dark-preview.png",
+      "originalSha256": "2b3246b9d31560a4be3ec2aebbbdc32e55b8654b1901e52a29134b5d1805030d",
+      "archivedSha256": "2b3246b9d31560a4be3ec2aebbbdc32e55b8654b1901e52a29134b5d1805030d"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/evidence/implementation/phone-light-print.png",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/evidence/implementation/phone-light-print.png",
+      "originalSha256": "0cf3484af151ba87b0c2bf96d2a36f72c2c72108496fc564c2c190c410081297",
+      "archivedSha256": "0cf3484af151ba87b0c2bf96d2a36f72c2c72108496fc564c2c190c410081297"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/evidence/implementation/phone-light-setup.png",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/evidence/implementation/phone-light-setup.png",
+      "originalSha256": "5f797bb4168e011a8b72052bc33418720d55f43bdef23fc0b22250e9e3baaa78",
+      "archivedSha256": "5f797bb4168e011a8b72052bc33418720d55f43bdef23fc0b22250e9e3baaa78"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/evidence/mixed-small-printer-error.png",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/evidence/mixed-small-printer-error.png",
+      "originalSha256": "7e45e0ceb194fd94ab1308b4f17faad828b7107c0e825bba76529e98ae18152a",
+      "archivedSha256": "7e45e0ceb194fd94ab1308b4f17faad828b7107c0e825bba76529e98ae18152a"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/evidence/mixed-tallboys-error.png",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/evidence/mixed-tallboys-error.png",
+      "originalSha256": "eb923cccb0b17355bd187c4ead5b76c06464476bcd18f566bfa6ec6a66d685f0",
+      "archivedSha256": "eb923cccb0b17355bd187c4ead5b76c06464476bcd18f566bfa6ec6a66d685f0"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/evidence/mobile-light.png",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/evidence/mobile-light.png",
+      "originalSha256": "097f60f7c75942f279bb869a29ac93bbce8119e05a956f3577f58e802e1aca07",
+      "archivedSha256": "097f60f7c75942f279bb869a29ac93bbce8119e05a956f3577f58e802e1aca07"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/evidence/mobile-mixed-start.png",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/evidence/mobile-mixed-start.png",
+      "originalSha256": "6fd39c85d2e872230fc14895c63d8c84a8f2dd997471816f6153284e5f090e45",
+      "archivedSha256": "6fd39c85d2e872230fc14895c63d8c84a8f2dd997471816f6153284e5f090e45"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/evidence/mobile-shallow-depth-error.png",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/evidence/mobile-shallow-depth-error.png",
+      "originalSha256": "4ceeb430c54852cb206b6966be1ec5ad22ca585d7310db89bd8df7601a9c06ba",
+      "archivedSha256": "4ceeb430c54852cb206b6966be1ec5ad22ca585d7310db89bd8df7601a9c06ba"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/evidence/states-measurements.json",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/evidence/states-measurements.json",
+      "originalSha256": "f85baaa4609bf19b4fb11417ed40f76fb9e59dd6bcb8c5051ac211ed2434d2ec",
+      "archivedSha256": "f85baaa4609bf19b4fb11417ed40f76fb9e59dd6bcb8c5051ac211ed2434d2ec"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/evidence/states-measurements.mjs",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/evidence/states-measurements.mjs",
+      "originalSha256": "39fd8d2f05b61e8c852c0da938b99ef0979290559a253c0eb6ac69e96311d94a",
+      "archivedSha256": "39fd8d2f05b61e8c852c0da938b99ef0979290559a253c0eb6ac69e96311d94a"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/evidence/visual-measurements.json",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/evidence/visual-measurements.json",
+      "originalSha256": "4e5f49b3d08c8d25e69ac3296979ff494e1d75c4d738fe79e02aedc031d9a71b",
+      "archivedSha256": "4e5f49b3d08c8d25e69ac3296979ff494e1d75c4d738fe79e02aedc031d9a71b"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/evidence/visual-measurements.mjs",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/evidence/visual-measurements.mjs",
+      "originalSha256": "dc172843918a25a15fb450068771b93d242720d3bf9ecaad718589ae9ad2ead7",
+      "archivedSha256": "dc172843918a25a15fb450068771b93d242720d3bf9ecaad718589ae9ad2ead7"
+    },
+    {
+      "originalPath": "DESIGN-IS-2026-10-17/evidence/visual-weight-findings.md",
+      "archivedPath": "docs/archive/DESIGN-IS-2026-10-17/evidence/visual-weight-findings.md",
+      "originalSha256": "8dd1a20d48b9084449c69f8fda58e1cb7622f79d1e8e39fba8aea60f440bed59",
+      "archivedSha256": "8dd1a20d48b9084449c69f8fda58e1cb7622f79d1e8e39fba8aea60f440bed59"
+    }
+  ]
+}

@@ -27,9 +27,9 @@ such as an ear on the pin below or opposing snap roots lacking a ligament.
   the chute at the back; stackability retains the wall closing a future tier's chute.
 - `wallVariant` closes unused gang notches, removes terminal pins where appropriate,
   and closes the unused corner when there is no end wall. Verify both world ends.
-- A split wall uses two hidden keys; two walls use four keys per lane/tier. A split
-  cover adds two per lane. Compare production manifest quantities with an independent
-  count for the chosen options; do not hard-code a historical global plate count.
+- Each ordinary wall seam uses two hidden keys; two retained walls use four keys
+  per lane/tier per seam. Each ordinary cover seam adds two per lane. Compare
+  production manifest quantities with an independent count for the chosen options; do not hard-code a historical global plate count.
 - Gridfinity replaces only the shelf deck with `grid-deck`; feet add risers;
   rear-load suppresses the actual unused source. Demand-driven geometry should
   avoid allocating a discarded plain shelf deck or absent end wall.
@@ -47,6 +47,8 @@ exhaustive combinatorial suite:
 | Tops/load | cover, uncovered terminal, stackable, rear-load eligible/ineligible |
 | Manufacturing | whole and split, rectangular bed and its transpose, short Z, keep-out |
 | Base | flat, feet, Gridfinity; floor aligned front/centre/back and left/centre/right |
+| Mixed/sharing | unlike widths, retained reasons, whole boundaries, both hands, fit endpoints, bounded-search failure |
+| Custom rows | explicit repeats, padding/span/alignment, carrier/shoe hosts, one physical row versus transitions |
 | Scale | large counts with bounded viewer allocation and unchanged full quantities |
 
 For a mating test, stand the catalogue mesh using `assemblyPlacements`, check
@@ -56,13 +58,20 @@ insertion force, elastic snap recovery or printed load capacity.
 
 ## Physics versus a capacity model
 
-For mixed-width ganging, establish per-lane can dimensions and cumulative lane
-offsets rather than multiplying a single `gangPitch`. Check per-lane capacity and
-headroom, and align connector X locations across unlike lane specifications;
-equal shelf offsets alone do not make their tongues mate. Part identities must
-include the dimensions/features that change a mesh so manifest/name-based
-deduplication cannot accidentally share unlike geometry. This spans public
-contracts and needs an agreed design before implementation.
+Mixed stacks already carry independent can dimensions and cumulative origins;
+use `resolveMixedBuild` and the existing mixed manifest. Retained boundaries join
+facing bottom walls with splines. Whole shared boundaries consume explicit joint
+schedules; preserve successful allocations, each owner's original bearing limits,
+profile-aware print fit and extra top headroom before charging shelf-width savings.
+The bounded flat/two-section fallback must not alter exact depths or tier counts.
+
+Custom rows use `resolveIndependentRows`, explicit repeats and physical transition
+parts. Include the 8.1 mm carrier plus 6 mm shoes in height and actual support
+bounds in shelf fit; unsupported hosts fail with row/lane context. Multi-row builds
+retain separate walls; a single physical row can share compatible walls. The row
+manifest owns sources, quantities and assembly placements, including upper-wall
+receivers. Names are labels, never a substitute for source identity. Expanding
+these supported envelopes or changing public contracts needs an agreed design.
 
 The current queue models geometry and capacity, not transient can dynamics.
 [OpenStax, rolling motion](https://openstax.org/books/university-physics-volume-1/pages/11-1-rolling-motion)

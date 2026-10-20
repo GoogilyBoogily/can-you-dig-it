@@ -1,0 +1,36 @@
+{
+  "revision": "053d00122ce247254bd734e9d979b3660a7e6592",
+  "reason": "Replaced mixed lower-frame experiment and historical one-span row-transfer generator; active independent geometry oracles remain.",
+  "files": [
+    {
+      "originalPath": "prototypes/mixed-stack-connection.ts",
+      "archivedPath": "prototypes/mixed-stack-connection.ts.txt",
+      "sha256": "3a7c176775ba6bac03ac42b911a230f8e6098e3f85f32e7bd2758f2c241ecb17",
+      "bytes": 12953
+    },
+    {
+      "originalPath": "prototypes/export-mixed-stack-connection.ts",
+      "archivedPath": "prototypes/export-mixed-stack-connection.ts.txt",
+      "sha256": "148f4f988b72b678a462fdcca60a60117e63c2a5019e9fd82514050d3721347e",
+      "bytes": 5943
+    },
+    {
+      "originalPath": "prototypes/README.md",
+      "archivedPath": "prototypes/README.md",
+      "sha256": "9a9636d121973007908061e9832c8935364d5d89e0f9f7d067dd38c2ac6314bc",
+      "bytes": 5136
+    },
+    {
+      "originalPath": "test/mixed-stack-prototype.test.ts",
+      "archivedPath": "test/mixed-stack-prototype.test.ts.txt",
+      "sha256": "730f63c49c923fc936001aaaddbeea99876e4ca5adf31ccda1046050ab496787",
+      "bytes": 11645
+    },
+    {
+      "originalPath": "prototypes/grid-row-transfer.ts",
+      "archivedPath": "prototypes/grid-row-transfer.ts.txt",
+      "sha256": "527d91b8473681d5caf7bba4b0bfacf6ad20021fb9fe4dcdc3ee026b311d2b4e",
+      "bytes": 15144
+    }
+  ]
+}

@@ -1,5 +1,11 @@
 # Print time, cost, and honest grams
 
+> **Historical proposal, partly superseded, 2026-10-20.** Built-part material
+> estimates now resolve selected process/filament settings and imported overrides
+> in `src/estimate.ts`, with explicit assumptions. The universal hours estimate was
+> removed on 2026-10-15; use the slicer for print time. Price/cost controls below
+> remain a proposal. See [current estimate limits](../../open-questions.md#project-wide).
+
 Two numbers scraped per filament, one field for the price of a spool, and the summary says
 how long and how much. Per-part grams show on the part tabs.
 

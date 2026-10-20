@@ -108,7 +108,7 @@ export function sharedWallPrototype(geometry: Geo, configuration: {
       for(const position of endWallTabPositions(derived.IW)) cuts.push(endSnap.slot.translate([lane.xe,centre+position,0]));
       deck=geometry.assemble(additions,cuts);
       add(`stack-${stack}-tier-${tier}-deck`,deck.translate([0,0,elevation]),deck.translate([0,-centre,0]),stack,tier);
-      for(const {side,shared,boundary} of sides) if(!shared) {
+      for(const {side,shared} of sides) if(!shared) {
         const wall=buildWall(geometry,options,derived,lane,side);
         add(`stack-${stack}-tier-${tier}-outer-${side}`,wall.translate([0,centre,elevation]),
           lay(wall,platePose(side===1 ? 'wall-left':'wall-right',derived.IW,0)),stack,tier);

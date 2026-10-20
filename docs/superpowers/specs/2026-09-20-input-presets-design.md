@@ -1,5 +1,11 @@
 # Input presets and can play
 
+> **Historical proposal, partly implemented, 2026-10-20.** The current app has
+> can presets/custom dimensions and a printer catalogue that supplies build volume.
+> The additional shelf/bed preset controls and exposed Can play input below remain
+> proposals; their suggested values and old source line references are not current
+> product contracts. Use `src/validate.ts` and the current form as the input boundary.
+
 Three preset selects and one exposed number. Nothing new in the solver or the geometry:
 every preset writes into fields that already exist, and can play is an `Options` field
 that already exists and was never on the form.

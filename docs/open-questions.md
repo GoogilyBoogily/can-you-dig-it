@@ -184,14 +184,57 @@ PETG" 3MF is Bambu's 0.4 demo process plus a cooler filament. What's still open:
 - **Outer-wall acceleration was the "biggest lever" and isn't.** Raising it to 10000 saved
   0.8 % on the P2S (stock 6000) and 1.1 % on the X1C (stock 5000); PETG time is flow-capped,
   not acceleration-capped. Not baked. Don't re-open it without a slice that says otherwise.
-- **The bed keep-out is one rectangle, and it costs two plates.** `keepOutFromConfig` in
-  `src/profiles.ts` takes the bounding box of `bed_exclude_area`, exact for every printer
-  that has one today (X1, X1C, X1E, P1S, P1P: 18 × 28 mm front-left). An L-shaped area
-  would need the polygon split. On those printers the default job is 20 plates, not 18,
-  because a 240 mm part can't pass beside the corner on a 256 bed. A smarter packer
-  (put the short parts in the corner's row) might win them back.
-- **Lanes under ~260 mm stand loose in a gang.** There's no clear stretch of rail for a
-  tongue. `check()` warns and that's all.
+- **The bed keep-out is one rectangle.** `keepOutFromConfig` in `src/profiles.ts`
+  takes the bounding box of `bed_exclude_area`, exact for every printer that has one
+  today (X1, X1C, X1E, P1S, P1P: 18 × 28 mm front-left). An L-shaped area would need
+  the polygon split. A 240 mm part cannot pass beside that corner on a 256 mm bed,
+  but the current default fixture in `test/pack.test.ts` uses 20 plates both with and
+  without it. Any packing optimization must preserve the actual exclusion.
+- **Lanes below 265 mm can stand loose in a gang.** With the current reference
+  joints, shorter lanes can lack a clear stretch of rail for a tongue; lanes from
+  265 mm key to their neighbor (`test/gang.test.ts`). `check()` warns when no tongue
+  fits; it does not refuse the layout.
+
+## Reconciled maintenance follow-ups (2026-10-20)
+
+The September [cleanup](superpowers/plans/2026-09-30-cleanup-plan.md) and
+[hardening](superpowers/plans/2026-09-30-hardening-plan.md) plans retain their original
+decisions and recipes as history. Their progress lists are not a current work queue.
+Broad structural/naming changes and blanket documentation-path flattening remain
+deferred; every existing option axis stays. Current module/test ownership lives in
+the [architecture](../.claude/skills/maintaining-can-you-dig-it/references/architecture.md)
+and [verification](../.claude/skills/maintaining-can-you-dig-it/references/verification.md)
+guides. These unresolved maintenance items need explicit tracking:
+
+- **September hardening C2 seam-block change is deferred for re-evaluation.** The
+  proposed `K.gangHead/2 + K.spliceDepth + 4` seam exclusion has not been adopted:
+  `tonguesOf` still reserves `seam ± tabClear` and all pin positions. Current gang
+  tests require tongues on both split halves from 292 mm. The old small-can chip
+  report and proposed 293 mm threshold need checking against current snap/seam and
+  multi-section geometry, including the original canL 40 mm, length 300/440 mm
+  cases. No current reproduction or closure is claimed. The owner's historical
+  decision #6 remains in the hardening plan; this cleanup does not implement the
+  geometry change or alter its test contract.
+- **September hardening C3 wider overhang/islands sweep remains unverified.** The
+  requested matrix was canD 53 / canL 100 / wall 4, a rear-load top tier, and minimal
+  Gridfinity with magnets. Existing nominal/fit-0.3 snapshots and the broader
+  connected-part generation sweep provide related coverage, but do not establish
+  the full requested overhang/islands matrix. Re-evaluate C2 first, then identify
+  which exact cases still need meaningful checks; this is deferred, not silently
+  closed or added to the cleanup's tests.
+- **Even-tier rear-load ranking remains unchanged.** `src/solver.ts` ranks by style,
+  capacity, height and length. `check()` warns when an even cascade cannot open at
+  the back, but ranking does not prefer odd tiers for that request. Whether to rank,
+  warn or disable remains the rear-loading decision above; no ranking change is
+  included in documentation cleanup.
+- **Historical estimate-queue timing failure remains unexplained.** Earlier browser
+  runs recorded failures, including isolated reproductions; later full suites pass.
+  The UX implementation corrected measured drag-scrolling problems, but did not
+  establish the estimate-queue failure's cause. Preserve the original
+  [audit verification](archive/DESIGN-IS-2026-10-17/05-verification.md) and
+  [implementation result](archive/DESIGN-IS-2026-10-17/07-implementation-result.md).
+  A future investigation must reproduce and diagnose it without weakening waits,
+  timeouts or assertions; subsequent passes alone do not close it.
 
 ## Next steps
 

@@ -88,9 +88,24 @@ version when checked; that beta binary was not tested.
   Disabling narrow-solid handling changed sampled deposited areas by several
   mm², so these settings have not been adopted as a workaround.
 
-Raw investigation scripts, per-object jobs, comparisons and logs are retained
-at `/tmp/cyd-zfiller-investigation/`. The portable minimal reproducer is in the
-repository so an upstream fix can be retested without those temporary files.
+The original investigation cited `/tmp/cyd-zfiller-investigation/` for raw scripts,
+per-object jobs, comparisons and logs. The 2026-10-20 retention audit found that
+directory empty; those temporary files are not available there. The local
+`.slice/preserved-temporary-evidence-20261020/manifest.json` records that gap. The portable minimal reproducer remains in the repository,
+and the local `.slice/README.md` identifies retained investigation archives.
+These ignored local records are not included in a source-only clone. An upstream fix can be retested without claiming the empty directory
+contains the original evidence.
+
+For the retained standalone reproducer, list the local archive before selecting
+members. The older archive's paths are relative to `.slice/`; restore only absent
+paths, with `-k` refusing to overwrite existing evidence:
+
+```sh
+tar -tzf .slice/evidence-20261016.tar.gz
+tar -xkzf .slice/evidence-20261016.tar.gz -C .slice zfiller-L0B3dn
+```
+
+This retrieves historical evidence, not a new slice or a validated upstream fix.
 
 [Bambu issue #11751](https://github.com/bambulab/BambuStudio/issues/11751)
 reports the same diagnostic alongside extrusion loss on different models. It

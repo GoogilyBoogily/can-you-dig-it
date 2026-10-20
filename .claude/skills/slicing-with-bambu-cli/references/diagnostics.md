@@ -59,8 +59,9 @@ layout-card heuristic and profile-resolved `estimateVolume` displayed after buil
 Supports, adhesion and purge are outside the current estimate model.
 
 `slice.ts` intentionally measures default PETG Basic and prints an implied
-`JOB_FLOW` for historical comparison. The UI no longer predicts time from it or
-`translucentFeed`; do not add/update a nonexistent `main.ts` time constant.
+`JOB_FLOW` for historical comparison. The UI no longer predicts time from it;
+the former translucent-feed helper was removed as unused. Do not add/update a
+nonexistent `main.ts` time constant.
 Translucent jobs need their own actual slice. The historical observation that a
 G-code volume header had mislabeled units should be rechecked at the target
 version and cross-checked with mass/density before interpreting it numerically.

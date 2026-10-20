@@ -47,6 +47,13 @@ can Ø×L, printer bed; gets a Bambu/Orca multi-plate 3MF or STL zip. No server.
   and record the decision in this file, a spec or a code comment.
 
 ## Layout
+
+The [architecture map](.claude/skills/maintaining-can-you-dig-it/references/architecture.md)
+routes all three modes and owns the module inventory; the
+[verification guide](.claude/skills/maintaining-can-you-dig-it/references/verification.md)
+maps their tests. Dated execution plans and the completed UX audit are indexed in
+[the archive](docs/archive/README.md); their old recipes do not override current owners.
+
 - `src/model.ts` — product configuration, constants, dimensions and shared contracts.
 - `src/kernel.ts` — `Geo` operations and scoped WASM shape ownership (`arena`). Feature
   modules import this layer and product contracts directly, never the composer.
@@ -147,7 +154,8 @@ can Ø×L, printer bed; gets a Bambu/Orca multi-plate 3MF or STL zip. No server.
   passes through has to be in a plate it crosses face to face (the deck's ears, the
   cover); a notch in a plate's edge is through its thickness and locates X only.
   `test/overhang.test.ts` holds every snapshot part to it (no downward face flatter than
-  45° off the bed; no exceptions since 2026-09-20, when the 56° gang dovetail went). This exists
+  45° off the bed, except the intentional Gridfinity magnet-pocket ceiling bridge;
+  the old 56° gang dovetail is gone). This exists
   because regular hexes cannot be self-supporting in a standing wall — every orientation
   of a 120° hexagon has a ceiling edge at ≤ 30° — and Bambu at its 30° threshold supported
   all of them. Spec in `docs/superpowers/specs/2026-09-18-flat-pack-design.md`.
@@ -449,8 +457,9 @@ can Ø×L, printer bed; gets a Bambu/Orca multi-plate 3MF or STL zip. No server.
   plate with a part within reach of it. The packer keeps every part `bedMargin` clear of
   it: it packs uncentred with the keep-out in place, tries the four corners the keep-out
   could fall in and keeps the fewest plates, and centring moves a part only as far as
-  it stays clear. A 240 mm part cannot pass beside the corner on a 256 bed, so the
-  default job is 20 plates there, not 18 (`test/pack.test.ts`).
+  it stays clear. A 240 mm part cannot pass beside the corner on a 256 bed. The
+  current default fixture in `test/pack.test.ts` uses 20 plates both with and without
+  that keep-out; the exclusion remains a hard packing constraint.
 - `o.base`: flat (default, the lane sits on the shelf), feet, or gridfinity. A riser is a
   wall-thick foot under ±px with a boss into the wall's bottom notch. Gridfinity
   (2026-09-19): the shelf lane's deck grows a 7 mm unit below z = 0 - a floor of whole

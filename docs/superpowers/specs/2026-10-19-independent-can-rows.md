@@ -354,7 +354,8 @@ dwell and residual deformation remain separate printed trials.
 
 ### Historical one-span evidence
 
-`prototypes/grid-row-transfer.ts` generated
+The now-retired `prototypes/grid-row-transfer.ts`
+([archived source](../../archive/retired-prototypes/2026-10-20/prototypes/grid-row-transfer.ts.txt)) generated
 `.slice/grid-row-transfer-1792456545015/geometry.json` and
 `grid-row-transfer-coupon.3mf`, SHA-256
 `adff1b6d7e9a2cae10c03f0b59161c35ecd70bd0c8f7b249417b6fc00e900871`.
@@ -441,7 +442,7 @@ line numbers while the authorized column UI fixes proceed.
 | `src/main.ts:1133–1207` | Current mixed v2–v4 serialization/reading; new v5 branch must preserve these. |
 | `test/shared-wall-production.test.ts:39–92,112–130` | Actual scene construction, all-part/can checks, Float32 packing and projected bearing. |
 | `test/mixed-geometry.test.ts:19–88,218–235` | Exact quantities/export inventory and independent ordinary-source comparison. |
-| `prototypes/grid-row-transfer.ts:20–26,63–170` and its recorded `geometry.json` | Actual one-span dimensions, bearing/withdrawal probes and unsupported-case controls; no full-row or toolpath result. |
+| Archived `prototypes/grid-row-transfer.ts:20–26,63–170` ([source](../../archive/retired-prototypes/2026-10-20/prototypes/grid-row-transfer.ts.txt)) and its recorded `geometry.json` | Actual one-span dimensions, bearing/withdrawal probes and unsupported-case controls; no full-row or toolpath result. |
 | `.agents/skills/changing-layout-and-assembly/references/contracts.md` | Role/queue/preview invariants and physical-vs-geometric evidence limits. |
 | `docs/open-questions.md:47–77` | Shared production scope, corrected ligaments and unqualified physical behavior. |
 

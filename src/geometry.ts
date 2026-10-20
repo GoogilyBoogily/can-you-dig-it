@@ -12,10 +12,10 @@ import { gridUnit } from "./features/gridfinity";
 import { cutMixedWallConnection, mixedConnectionBand, type MixedWallConnection } from "./features/mixed-connection";
 import { Geo } from "./kernel";
 import { partManifest } from "./assembly";
-import { tierRole, rearTier, stacksOnTop, laneXe, gangs, deckSides, deckVariant, laneName } from "./layout";
+import { tierRole, rearTier, stacksOnTop, laneXe, gangs, deckSides, deckVariant } from "./layout";
 export { tierRole, rearTier, laneXe, deckSides, deckVariant, laneName } from "./layout";
 import { chuteInset, queueGeometry, minimumQueueLength } from "./queue";
-import { K, DENSITY, baseHeight, gridCells, gridSpan, type Vec2, type Vec3, type Options, type Derived, type Side, type LaneRole, type PlateName } from "./model";
+import { K, DENSITY, gridCells, gridSpan, type Options, type Derived, type Side, type LaneRole, type PlateName } from "./model";
 export * from "./model";
 export { Geo } from "./kernel";
 
@@ -539,7 +539,7 @@ function wallNotches(g: Geo, o: Options, d: Derived, ln: Lane, sy: number, c: nu
  *  so no cell runs into them: the relief over each ear tab, the relief under each
  *  wall-top pin, and the chamber over each pin of the tier below. A cell touching one is
  *  dropped, like any keep-out. */
-function snapKeepOuts(g: Geo, o: Options, d: Derived, ln: Lane, c: number, pins?: WallPinFeatures): CS[] {
+function snapKeepOuts(g: Geo, d: Derived, ln: Lane, c: number, pins?: WallPinFeatures): CS[] {
   const pin = pinSnap(c), tab = tabSnap(c, earNotchH(c), K.tabW);
   const half = K.tabW / 2 + K.snapT + K.ligMin, chamberHalf = K.tabW / 2 + (pins?.hook ?? pin.hook) + c + K.ligMin;
   const tabTop = earNotchH(c) + K.snapLen - tab.peak + K.ligMin;
@@ -561,7 +561,7 @@ function wallPerforation(g: Geo, o: Options, d: Derived, ln: Lane, sy: number, c
   if (connectionBand) keep.push(connectionBand);
   if (d.split) for (const seam of d.seams) keep.push(g.rect(seam - seamKeyFrameHalfWidth(o), 0, seam + seamKeyFrameHalfWidth(o), H));
   const endNotch = g.rect(ln.xe - 3 - c, -1, L / 2 + 1, H + 1);
-  keep.push(endNotch, ...snapKeepOuts(g, o, d, ln, c, pins));
+  keep.push(endNotch, ...snapKeepOuts(g, d, ln, c, pins));
   const panel = g.rect(-L / 2 + b, fieldBottom(o), L / 2 - b, H - b);
   const cuts: M[] = [];
   const wcells = cellsOf(g, o.pattern, d.hexR, d.lig, panel, keep);
@@ -597,7 +597,7 @@ function wallPerforation(g: Geo, o: Options, d: Derived, ln: Lane, sy: number, c
  *  It drops in from the top; the side walls' slots hold it in X both ways, and its body
  *  between them stops them closing in (the deck ears hold them out). */
 export function buildEndWall(g: Geo, o: Options, d: Derived, ln: Lane): M {
-  const { IW, OW } = d;
+  const { IW } = d;
   const { xe, te, ewh, H } = ln;
   const b = K.border, xo = xe + o.wall;
   const lap = crossLap(g, { wall: o.wall, lapZ: ln.lapZ, H, clearance: clearanceOf(o) });

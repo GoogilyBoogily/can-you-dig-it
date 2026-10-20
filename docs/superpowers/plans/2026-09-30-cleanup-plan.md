@@ -1,5 +1,22 @@
 # Cleanup plan (2026-09-30)
 
+> **Reconciled 2026-10-20; historical plan, not the current execution queue.**
+> The original progress notes and owner decisions below are preserved. Arena,
+> worker/config boundary and row-width work landed; module ownership subsequently
+> evolved to `model.ts`/`kernel.ts`/`estimate.ts` with compatibility re-exports.
+> Do not recreate `options.ts`, restore circular feature imports or remove current
+> owners from this dated plan's recipes. The current cleanup archives executed
+> plans/UX evidence and fixes guidance without applying the broad refactors or
+> naming changes below. No option axis is being removed.
+>
+> Still-open mechanical trials, clear-PETG decisions, rear-load ranking and the
+> historical estimate-queue question are tracked in [open questions](../../open-questions.md).
+> Old B9 test suggestions need a fresh assertion audit; they are not authorization
+> to change existing tests. Structural/naming proposals and blanket path flattening
+> remain deferred. See the [archive index](../../archive/README.md) for completed work
+> and restoration; the [feature-library plan](../../archive/plans/2026-09-20-feature-library.md)
+> is archived. The September decision table remains historical owner context.
+
 Companion to `2026-09-30-hardening-plan.md`; the order at the bottom interleaves both. Built from
 five Opus planners (geometry core, UI, solver/export/profiles + scripts, tests/docs,
 cross-cutting dead code), then attacked by two Opus adversaries (fact-check against the code;

@@ -4,6 +4,12 @@
 and Decisions below are as written before the work; "As built" is what landed and where
 it differs.
 
+Current-status note, 2026-10-20: the “As built” inventory below records the
+2026-09-20 implementation. `roundOver` was removed as unused on 2026-10-20;
+`recessDepth` and `roundTop` remain in `src/features/pocket.ts`. The original
+[execution plan](../../archive/plans/2026-09-20-feature-library.md) is archived.
+This note records the later cleanup without rewriting the original shipped design.
+
 ## Context
 
 `src/geometry.ts` (1066 lines) builds every plate wholesale. Seven joint families exist;

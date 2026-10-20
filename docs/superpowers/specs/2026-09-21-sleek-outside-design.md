@@ -1,5 +1,11 @@
 # Sleek outside: a flat face, and nothing past the wall
 
+> **Historical implemented design, 2026-10-20.** The 2026-09-22 decision table
+> and 2026-09-24 as-built note below supersede the earlier demand to remove the
+> recess. Current finished frames retain recessed patterns, and unused exterior
+> connector notches close through explicit wall variants. See current geometry
+> and [design rules](../../../CLAUDE.md#design-rules-that-are-not-obvious-from-the-code).
+
 ## Amended 2026-09-22, after review
 
 Adversarial review, five agents measuring against the code. Where this block and the

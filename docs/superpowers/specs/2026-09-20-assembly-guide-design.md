@@ -1,5 +1,12 @@
 # Assembly guide
 
+> **Historical proposal, partly superseded, 2026-10-20.** The app now provides
+> numbered, mode-specific assembly guidance and part inspection. The old clips,
+> end-wall-before-side-wall order, proposed highlight API and Print guide button
+> below do not describe the current implementation. Follow the
+> [current assembly instructions](../../../README.md#the-parts); remaining print-guide
+> ideas are proposals, not a requirement to restore the obsolete joints.
+
 An ordered list of steps under the plates, each naming the parts it uses, each with a Show
 button that turns the viewer to that step. A Print guide button prints the list and the
 summary on one sheet.

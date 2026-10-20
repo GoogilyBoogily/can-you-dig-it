@@ -1,10 +1,13 @@
 // Check functional first-layer deposition in a recorded multi-seam export.
-// Usage: bun check-toolpaths.ts [evidence.json] [sliced-directory] [report.json]
+// Usage: bun check-toolpaths.ts <evidence.json> <sliced-directory> <new-report.json>
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import { parseDepositedSegments, distanceToSegment, type DepositedSegment } from "./prototypes/toolpath-deposition";
 import { solve } from "./src/geometry";
-const [evidencePath = ".slice/multiple-seams-20261017/lane-520-three-sections.json",
-  sliced = ".slice/lane-520-three-sections-Ki0bgY",
-  reportPath = ".slice/multiple-seams-fixes-20261017/toolpath-probes.json"] = Bun.argv.slice(2);
+const argumentsList = Bun.argv.slice(2);
+if (argumentsList.length !== 3 || argumentsList.some(argument => argument.trim() === ""))
+  throw new Error("Usage: bun check-toolpaths.ts <evidence.json> <sliced-directory> <new-report.json>");
+const [evidencePath, sliced, reportPath] = argumentsList;
 const evidence = await Bun.file(evidencePath).json();
 const derived = solve(evidence.options);
 if (derived.seams.length < 2) throw new Error("Toolpath evidence requires at least three printable sections");
@@ -41,6 +44,7 @@ for (const probe of probes) {
     report.push({ name: placement.name, plate: placement.plate + 1, purpose: probe.label, measurements });
   }
 }
-await Bun.write(reportPath, JSON.stringify({ slicer: "BambuStudio 02.08.02.61", sliced,
-  method: "First-layer linear and I/J arc extrusion centerline distance <= 0.27 mm for nominal 0.5 mm bead; layer interval 0..0.2 mm. Single extruder_offset restored to model/plate coordinates. Arc sampling interval <= 0.02 mm; unsupported arc modes fail explicitly. Probe evidence only, not complete bead reconstruction or physical qualification.", report }, null, 2));
+await mkdir(dirname(reportPath), { recursive: true });
+await writeFile(reportPath, JSON.stringify({ slicer: "BambuStudio 02.08.02.61", sliced,
+  method: "First-layer linear and I/J arc extrusion centerline distance <= 0.27 mm for nominal 0.5 mm bead; layer interval 0..0.2 mm. Single extruder_offset restored to model/plate coordinates. Arc sampling interval <= 0.02 mm; unsupported arc modes fail explicitly. Probe evidence only, not complete bead reconstruction or physical qualification.", report }, null, 2), { flag: "wx" });
 console.log(`Verified ${report.length} placed parts at ${report.reduce((sum, item) => sum + item.measurements.length, 0)} functional first-layer probes.`);

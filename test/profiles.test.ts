@@ -3,7 +3,7 @@
 // the few keys Bambu Studio 2.8 reads before it swaps in the system preset's values:
 // printer_model, nozzle_diameter with a matching extruder_type, filament_colour.
 import { test, expect } from "bun:test";
-import { INDEX_URL, composeProfile, picksFromConfig, defaultPicks, processesFor, filamentsFor, printersOf, machinesFor, vendorsOf, bedFromConfig, keepOutFromConfig, describePicks, translucentFeed, type ProfileIndex } from "../src/profiles";
+import { INDEX_URL, composeProfile, picksFromConfig, defaultPicks, processesFor, filamentsFor, printersOf, machinesFor, vendorsOf, bedFromConfig, keepOutFromConfig, describePicks, type ProfileIndex } from "../src/profiles";
 
 const index: ProfileIndex = await Bun.file(INDEX_URL).json();
 const P2S = "Bambu Lab P2S 0.4 nozzle", H2D = "Bambu Lab H2D 0.4 nozzle";
@@ -136,12 +136,10 @@ test("the H2D fills both extruders' slots", () => {
   expect(config.outer_wall_speed).toHaveLength(7);
 });
 
-test("a wider nozzle widens the line to nozzle + 0.02, and the feed rate follows", () => {
+test("a wider nozzle widens the line to nozzle + 0.02", () => {
   const config = translucent("Bambu Lab P2S 0.6 nozzle", "Bambu PETG Translucent @BBL P2S 0.6 nozzle");
   expect(config.layer_height).toBe("0.2");
   expect(config.line_width).toBe("0.62");
-  expect(translucentFeed(0.4)).toBeCloseTo(0.5 * 0.2 * 20);
-  expect(translucentFeed(0.6)).toBeCloseTo(0.62 * 0.2 * 20);
 });
 
 test("translucent off writes today's file", () => {

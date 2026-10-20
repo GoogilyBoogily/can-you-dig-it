@@ -1,5 +1,12 @@
 # Custom rows: verification and printed-trial handoff
 
+Local evidence retention amendment, 2026-10-20: cited temporary logs/reviews were
+copied without changing their bytes to `.slice/preserved-temporary-evidence-20261020/`.
+The local `.slice/preserved-temporary-evidence-20261020/manifest.json` records
+original `/tmp` paths and SHA-256 hashes; these ignored files are not part of a
+source-only clone. These historical results retain
+their original revision/settings scope; moved evidence does not qualify later edits.
+
 This record applies to the approved independent-row architecture on
 `feat/shared-stack-walls`. It separates geometry, slicing and unperformed physical
 trials. The [design](2026-10-19-independent-can-rows.md) defines the supported
@@ -47,7 +54,7 @@ keeps ordinary base walls distinct from upper crest receivers while unchanged
 decks retain their shared source. Both the Opus crest/receiver and final
 guard/depth follow-ups reported no actionable defect; structured model and source
 hashes were verified. The broad review and follow-ups are retained in
-`/tmp/cyd-custom-rows-opus-review-summary.md`.
+`.slice/preserved-temporary-evidence-20261020/cyd-custom-rows-opus-review-summary.md`.
 
 ### Fresh adversarial audit corrections, 2026-10-20
 
@@ -86,15 +93,15 @@ mode round trips must not accept unknown flags, structural errors need explicit
 recovery instructions, and zero-transition builds must hide carrier/shoe steps.
 Their behavioral red run passed four and failed four of eight browser tests; after
 correction all eight pass with 145 assertions. Logs:
-`/tmp/cyd-five-fixes-followup-behavior-red.log` and
-`/tmp/cyd-five-fixes-followup-green.log`. Printable-source tabs continue to name
+`.slice/preserved-temporary-evidence-20261020/cyd-five-fixes-followup-behavior-red.log` and
+`.slice/preserved-temporary-evidence-20261020/cyd-five-fixes-followup-green.log`. Printable-source tabs continue to name
 their canonical owning level; repeated identical instances retain their quantities
 and poses. This is distinct from editor-row versus physical-level numbering.
 
 The actual Opus closure review reported no actionable findings in those three
 corrections, using only Read/Grep/Glob in plan/safe mode. Init, assistant and result
 metadata identify `claude-opus-5-5`; artifacts are
-`/tmp/cyd-opus-closure-review-20261020-074403/`. A callback narrowing error was caught
+`.slice/preserved-temporary-evidence-20261020/cyd-opus-closure-review-20261020-074403/`. A callback narrowing error was caught
 by typecheck during review and fixed by capturing `hasTransitions` before the
 callback. The reviewer reread the final two lines. The final browser gate starts
 after that correction and records fresh source hashes; this is a scoped review,
@@ -106,36 +113,36 @@ the next accepted layout restores only its actual connections and transitions.
 A retained-repeat → invalid and shared-singleton → invalid regression first fails,
 then the full eight-case focused file passes with 153 assertions. The original
 screenshots and snapshot remain preserved; the final visual and evidence bundles
-use the `-2` suffix. Logs: `/tmp/cyd-stale-guidance-red.log` and
-`/tmp/cyd-stale-guidance-green.log`.
+use the `-2` suffix. Logs: `.slice/preserved-temporary-evidence-20261020/cyd-stale-guidance-red.log` and
+`.slice/preserved-temporary-evidence-20261020/cyd-stale-guidance-green.log`.
 The actual Opus guidance-reset postscript reports no actionable findings;
 final source hashes remained unchanged. Its reset/restoration and test-visibility
-review is preserved at `/tmp/cyd-opus-guidance-reset-postscript-20261020-075436/`.
+review is preserved at `.slice/preserved-temporary-evidence-20261020/cyd-opus-guidance-reset-postscript-20261020-075436/`.
 
 ## Project regression checks
 
 `bun run check` passes strict TypeScript checking. There is no separate lint
 script. The original 2026-10-19 post-review `bun test test/` run passed **1,689 tests, zero
 failures, 2,232,909 assertions across 68 files, 288.36 seconds**; log:
-`/tmp/cyd-custom-rows-final-unit-after-review.log`. Existing geometry references
+`.slice/preserved-temporary-evidence-20261020/cyd-custom-rows-final-unit-after-review.log`. Existing geometry references
 remain unchanged. The only preexisting browser-test edit is the user-approved
 setup selecting two tiers before enabling auto-feed; all original assertions stay
 intact. The production build passes. The complete final `bun test test-ui/ --timeout
 120000` run passes **117 tests, zero failures, 216,527 assertions across 14 files,
 396.68 seconds**, including all 12 new row cases. Final typecheck and
 `git diff --check` also pass. All 120 source/test/build hashes remain unchanged
-before and after the browser gate. Logs are `/tmp/cyd-custom-rows-final-build.log`,
-`/tmp/cyd-custom-rows-final-ui.log` and `/tmp/cyd-custom-rows-final-typecheck.log`;
-hash comparison is `/tmp/cyd-custom-rows-final-source-comparison.json`.
+before and after the browser gate. Logs are `.slice/preserved-temporary-evidence-20261020/cyd-custom-rows-final-build.log`,
+`.slice/preserved-temporary-evidence-20261020/cyd-custom-rows-final-ui.log` and `.slice/preserved-temporary-evidence-20261020/cyd-custom-rows-final-typecheck.log`;
+hash comparison is `.slice/preserved-temporary-evidence-20261020/cyd-custom-rows-final-source-comparison.json`.
 
 After the five fresh audit corrections, `bun test test/` passes **1,704 tests,
 zero failures, 2,244,341 assertions across 70 files, 252.68 seconds**;
-log: `/tmp/cyd-five-audit-fixes-full-unit.log`.
+log: `.slice/preserved-temporary-evidence-20261020/cyd-five-audit-fixes-full-unit.log`.
 The final full `bun test test-ui/ --timeout 120000` run, including the three
 follow-up corrections and stale-guidance reset, passes **125 tests, zero failures,
 216,680 assertions across 15 files, 374.08 seconds**. Final typecheck and build pass; logs:
-`/tmp/cyd-five-audit-fixes-typecheck.log`, `/tmp/cyd-five-audit-fixes-build.log`
-and `/tmp/cyd-five-audit-fixes-ui.log`. The earlier clean 123-test browser pass
+`.slice/preserved-temporary-evidence-20261020/cyd-five-audit-fixes-typecheck.log`, `.slice/preserved-temporary-evidence-20261020/cyd-five-audit-fixes-build.log`
+and `.slice/preserved-temporary-evidence-20261020/cyd-five-audit-fixes-ui.log`. The earlier clean 123-test browser pass
 is preserved with `-firstpass` log suffixes. All 84 test/helper files from the
 pre-audit snapshot, `ref.json`, `package.json` and `bun.lock` remain unchanged.
 The final evidence bundle is

@@ -55,6 +55,20 @@ motion state, so its reported linear coverage was unreliable. The original repor
 is retained for provenance; corrected evidence is in
 `.slice/multiple-seams-fixes-20261017/toolpath-probes.json`.
 
+For a new check, invoke the maintained root script with all three arguments from
+the repository root, restoring any archived G-code first using the local
+`.slice/README.md` evidence index:
+
+```sh
+bun check-toolpaths.ts .slice/multiple-seams-20261017/lane-520-three-sections.json .slice/lane-520-three-sections-Ki0bgY <new-report.json>
+```
+
+Choose a fresh report path: the checker creates it exclusively and refuses an
+existing target. Do not target either retained historical `toolpath-probes.json`,
+and do not rerun the frozen artifact forwarder as a current command. Historical
+reports and source captures remain unchanged; a new report records only its own
+inputs and check scope.
+
 The corrected probe tracks absolute/relative XYZ and extrusion state, samples
 I/J arcs at intervals no longer than 0.02 mm, and clips deposited segments to
 Z 0..0.2 mm. The single-nozzle offset is restored before comparing G-code with model coordinates;

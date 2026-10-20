@@ -7,7 +7,10 @@ description: Change can capacity, shelf-fit ranking, tier roles, rear loading, g
 
 Trace the affected behavior through `src/queue.ts`, `layout.ts`, `assembly.ts`,
 `geometry.ts` (`solve`, `check`, `laneOf`) and `solver.ts`. The manifest is the
-source of printable identities, quantities and standing placements. Read
+source of printable identities, quantities and standing placements. Mixed builds
+also route through `shared-walls.ts`, `shared-joint-planner.ts` and
+`mixed-geometry.ts`; Custom rows use `rows.ts`, `row-transitions.ts`,
+`row-transition-geometry.ts` and `rows-geometry.ts`. Read
 [the contracts and validation cases](references/contracts.md) for detailed work.
 
 ## Keep the definitions shared
@@ -34,7 +37,9 @@ source of printable identities, quantities and standing placements. Read
 
 Inspect/run `solver`, `assembly-contracts`, `cascade-gang-assembly`, `parts`,
 `bed-orientation`, `rear`, `stackable`, `front` and any affected geometry suites
-under `test/`. Construct actual meshes with production placements for collision
+under `test/`. For mixed/shared/row changes, select the corresponding suites in
+[the verification map](../maintaining-can-you-dig-it/references/verification.md).
+Construct actual meshes with production placements for collision
 and retention checks. Include repeated mid roles in both parities; two tiers
 alone cannot exercise that case.
 

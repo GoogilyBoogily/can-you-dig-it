@@ -1,6 +1,6 @@
 import type { Geo } from "../kernel";
 // Pockets in the print face and the rounds on a top edge: the recess a wall's outer
-// face takes down to its web, and the two fillet substitutes (manifold has none).
+// face takes down to its web, and a fillet substitute (manifold has none).
 import type { CrossSection as CS, Manifold as M } from "manifold-3d";
 import { K, type Options } from "../model";
 
@@ -10,15 +10,6 @@ export const recessDepth = (o: Options): number => {
   const rd = o.wall - (o.design === "minimal" ? K.ligMin : K.web);
   return rd > 0.2 ? rd : 0;
 };
-
-/** The material a radius-r fillet removes from a top edge at (u, top); `side` is +1/-1,
- *  the direction the edge's outer face points along u. A 2D cut profile: extrude it
- *  along the edge and subtract. */
-export function roundOver(g: Geo, u: number, top: number, side: number, r: number): CS {
-  const inner = u - side * r;
-  const corner = g.rect(Math.min(inner, u + side), top - r, Math.max(inner, u + side), top + 1);
-  return corner.subtract(g.circle(r, 24).translate([inner, top - r]));
-}
 
 /**
  * Round the outer top edges of `body` at height `top` by radius r. Manifold has no

@@ -1,9 +1,11 @@
 # Mixed-depth wall connection
 
-The production candidate in `src/features/mixed-connection.ts` replaces the heavy
-lower-frame experiment for mixed organizers. The old prototype and its evidence
-remain unchanged. This candidate has geometry evidence; toolpath, physical fit,
-creep, loaded strength and handling qualification remain open.
+The production interface in `src/features/mixed-connection.ts` replaces the heavy
+lower-frame experiment for mixed organizers. Its original source is preserved in
+the [retired prototype archive](../docs/archive/retired-prototypes/2026-10-20/README.md),
+with the historical evidence retained at its recorded local paths. Geometry and
+scoped toolpath evidence are recorded below; physical fit, creep, loaded strength
+and handling qualification remain open.
 
 Facing bottom walls reserve whole lattice cells around a full-thickness band.
 Blind diamond channels stay in the outer portion of each wall: radius 2.85 mm,

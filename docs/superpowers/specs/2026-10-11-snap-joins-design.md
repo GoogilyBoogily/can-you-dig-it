@@ -1,5 +1,13 @@
 # Snap joins
 
+> **Current-target amendment, 2026-10-20:** the 2026-10-11 top-lifting goal below
+> was superseded on 2026-10-15. Printed joints retain the assembly, but loaded
+> handling is supported underneath. No load rating or cover-lifting capability is
+> established; current snaps, keys and catches still require physical trials.
+> See [open questions](../../open-questions.md#snap-joins-added-2026-10-11).
+> The [executed plan](../../archive/plans/2026-10-11-snap-joins.md) is archived;
+> historical dimensions below do not supersede current geometry or qualification.
+
 ## Why
 
 The kit drops together and stays together by its own weight. Nothing holds in Z
@@ -188,7 +196,7 @@ coupon prints.
 
 ## Status, 2026-10-11
 
-Built on `snap-joins` (plan `docs/superpowers/plans/2026-10-11-snap-joins.md`). Where
+Built on `snap-joins` ([archived plan](../../archive/plans/2026-10-11-snap-joins.md)). Where
 the build moved off this spec:
 
 - The pin's lead-in is 45°, not 30°: at 30° the tip stood 4.4 mm and its chamber reached

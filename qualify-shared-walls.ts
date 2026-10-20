@@ -12,7 +12,7 @@ import { isDeepStrictEqual } from "node:util";
 import Module, { type Manifold } from "manifold-3d";
 import { DEFAULTS, K, type MixedBuildRequest, type SharedWallTierSchedule } from "./src/model";
 import { resolveMixedBuild, type MixedLayout } from "./src/solver";
-import { mixedPartManifest, type MixedPartSource, type MixedPartDescriptor } from "./src/assembly";
+import { mixedPartManifest, type MixedPartSource } from "./src/assembly";
 import { buildMixedGeometry } from "./src/mixed-geometry";
 import { laneOf } from "./src/geometry";
 import { clearanceOf, pinSnap, wallSeamHeights, coverSeamPositions } from "./src/features/joints";

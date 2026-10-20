@@ -1,5 +1,13 @@
 # Snap joins Implementation Plan
 
+> **Archived execution plan, 2026-10-20.** Implementation is complete; the steps
+> below preserve the original instructions and are not a current work queue.
+> Current ownership and verification live in the [architecture map](../../../.claude/skills/maintaining-can-you-dig-it/references/architecture.md)
+> and [verification guide](../../../.claude/skills/maintaining-can-you-dig-it/references/verification.md).
+> The original top-lifting goal was superseded on 2026-10-15: support loaded
+> assemblies underneath; current joint fit and loaded strength remain unqualified.
+> See the [archive index](../README.md) for scope and restoration.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Snap-fit prongs replace the plain pin and tab so a stack lifts as one piece, and each side of a unit picks tongue, socket or none.

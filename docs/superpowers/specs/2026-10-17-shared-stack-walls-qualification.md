@@ -1,5 +1,12 @@
 # Production shared-stack wall qualification
 
+Local evidence retention amendment, 2026-10-20: cited temporary logs/reviews were
+copied without changing their bytes to `.slice/preserved-temporary-evidence-20261020/`.
+The local `.slice/preserved-temporary-evidence-20261020/manifest.json` records
+original `/tmp` paths and SHA-256 hashes; these ignored files are not part of a
+source-only clone. These historical results retain
+their original revision/settings scope; moved evidence does not qualify later edits.
+
 Production manufacturing qualification passed again after the 2026-10-18 review fixes: 47 fresh plates, 516 copies and 2,872 deposited-material probes. No physical printer job has been sent, and hand fit, creep and loaded strength remain unqualified.
 
 The production exporter is `qualify-shared-walls.ts`. It resolves actual mixed requests, consumes `mixedPartManifest` and `buildMixedGeometry`, and derives probes from explicit `MixedPartSource` identities and boundary schedules. Filenames identify archive objects only. All source meshes and probe material windows are checked before export; every planned probe must have a printable section owner. Current source snapshots and SHA-256 hashes are retained under `.slice/shared-wall-review-fixes-20261018/`; the preceding `.slice/shared-wall-production-20261017/` evidence remains preserved.
@@ -10,9 +17,9 @@ Neighboring covers and primary-ear/follower-rail interfaces now have `clearanceO
 
 A split covered boundary retains its original walls and spline when trimming the follower cover would leave less than `K.ligMin` around its existing seam-key socket. The socket's nearest face is 8.7 mm from the original outer edge, so its remaining ligament is `8.7 - wall - clearanceOf(options)`. This rejects the colliding 10 mm-wall, 480 mm split-cover case without changing its requested dimensions or capacity. Thick unsplit or uncovered variants remain eligible. Printer envelopes now charge the collar only to the follower; the 234/122.5 mm unequal-width pair packs on a P2S bed and requires 389.5 mm of shelf width including side clearance.
 
-Eighteen new regression cases cover actual inter-owner separation across fit endpoints and reversed cascade hands, seam-key collisions and support thresholds, and real packing on square and transposed rectangular beds. The full unit suite passed **1,628 tests, zero failures and 2,090,122 assertions in 292.77 s** (`/tmp/cyd-shared-wall-fixes-full-unit.log`). Existing tests and assertions were preserved. `bun run check`, `bun run build`, reference regeneration and the reference comparison pass; all 194 default reference parts remain byte-identical to `HEAD`.
+Eighteen new regression cases cover actual inter-owner separation across fit endpoints and reversed cascade hands, seam-key collisions and support thresholds, and real packing on square and transposed rectangular beds. The full unit suite passed **1,628 tests, zero failures and 2,090,122 assertions in 292.77 s** (`.slice/preserved-temporary-evidence-20261020/cyd-shared-wall-fixes-full-unit.log`). Existing tests and assertions were preserved. `bun run check`, `bun run build`, reference regeneration and the reference comparison pass; all 194 default reference parts remain byte-identical to `HEAD`.
 
-The final complete browser suite passed **102 tests, zero failures and 216,347 assertions in 359.48 s** (`/tmp/cyd-shared-wall-fixes-full-ui.log`). This includes sharing-mode generation/export, versioned links, reversed/reordered stacks, stale worker/export handling, profiles, estimates and desktop/phone interaction. Unit, browser and slicer workloads were run separately. Final source hashes still match the frozen qualification record, and `git diff --check` passes.
+The final complete browser suite passed **102 tests, zero failures and 216,347 assertions in 359.48 s** (`.slice/preserved-temporary-evidence-20261020/cyd-shared-wall-fixes-full-ui.log`). This includes sharing-mode generation/export, versioned links, reversed/reordered stacks, stale worker/export handling, profiles, estimates and desktop/phone interaction. Unit, browser and slicer workloads were run separately. Final source hashes still match the frozen qualification record, and `git diff --check` passes.
 
 The current aggregate record is `.slice/shared-wall-review-fixes-20261018/verification.json`, SHA-256 `4b7eb5f93f55c0a42b804fea5b65cee080006f0bc45e4575186ae787a6d7be2a`. Independent rehashing checked 182 current/archived source, report and sliced-artifact hashes without a mismatch. The ordinary production coupon was also regenerated as `.slice/shared-wall-review-fixes-20261018/ordinary-coupon.3mf`; the shared coupon matrix and both complete jobs below were freshly generated and sliced from the corrected production sources.
 
@@ -47,9 +54,9 @@ Worst centreline distances are 0.262623 mm for the current coupons, 0.157686 mm 
 
 The record retains the exact Bambu binary SHA-256 and bundle metadata, the generated catalogue hash, eleven installed preset inheritance files and every job's flattened preset hashes. The binary/G-code version is **02.08.02.61**; the installed BBL vendor manifest version is **02.08.00.05**, distinct from the generated catalogue version **02.08.02.61**. Binary hashing was captured after slicing; actual G-code headers independently identify the consumer version.
 
-The preceding 2026-10-17 exclusive unit run passed **1,610 tests, zero failures and 2,089,690 assertions in 251.67 s** (`/tmp/cyd-shared-walls-full-unit-exclusive.log`). Earlier concurrent runs exceeded two unchanged five-second prototype test limits; the exclusive rerun passed them without changing timeouts or assertions. No material or print-time saving is claimed without a matched unshared comparison.
+The preceding 2026-10-17 exclusive unit run passed **1,610 tests, zero failures and 2,089,690 assertions in 251.67 s** (`.slice/preserved-temporary-evidence-20261020/cyd-shared-walls-full-unit-exclusive.log`). Earlier concurrent runs exceeded two unchanged five-second prototype test limits; the exclusive rerun passed them without changing timeouts or assertions. No material or print-time saving is claimed without a matched unshared comparison.
 
-The preceding 2026-10-17 application verification passed `bun run check`, `bun run build` and the complete browser suite: **102 tests, zero failures and 216,347 assertions in 376.36 s** (`/tmp/cyd-shared-wall-final-ui-fixed-footer.log`). All 194 default reference parts regenerated byte-identical to `HEAD`. Desktop 1440 px and phone 390 px visual review covered both themes, checked/unchecked sharing, keyboard focus, retained-boundary reasons/status, and actual assembly, part and plate canvases. Expanded assembly guidance exposed a desktop footer overlap; the CSS now reuses the existing normal-flow layout while desktop guidance is open. Actual Share clicks, keyboard disclosure/navigation and a canvas at least 200 px high pass at 1280 × 720, 1280 × 560 and 390 × 844. The 35 inspected captures are `/tmp/cyd-shared-walls-{desktop,phone}-{light,dark}-*.png` and `/tmp/cyd-shared-wall-guidance-*.png`.
+The preceding 2026-10-17 application verification passed `bun run check`, `bun run build` and the complete browser suite: **102 tests, zero failures and 216,347 assertions in 376.36 s** (`.slice/preserved-temporary-evidence-20261020/cyd-shared-wall-final-ui-fixed-footer.log`). All 194 default reference parts regenerated byte-identical to `HEAD`. Desktop 1440 px and phone 390 px visual review covered both themes, checked/unchecked sharing, keyboard focus, retained-boundary reasons/status, and actual assembly, part and plate canvases. Expanded assembly guidance exposed a desktop footer overlap; the CSS now reuses the existing normal-flow layout while desktop guidance is open. Actual Share clicks, keyboard disclosure/navigation and a canvas at least 200 px high pass at 1280 × 720, 1280 × 560 and 390 × 844. The 35 inspected captures are `.slice/preserved-temporary-evidence-20261020/cyd-shared-walls-{desktop,phone}-{light,dark}-*.png` and `.slice/preserved-temporary-evidence-20261020/cyd-shared-wall-guidance-*.png`.
 
 ## Reproduce with maintained entrypoints
 
@@ -115,13 +122,24 @@ passes **736 functional probes**. The worst distance across all three jobs is
 0.262871 mm. No probe coordinates or thresholds were relaxed.
 
 The recorded generator expands sparse lattice coupon windows until they remain
-connected production material; its initial disconnected crop and logs are retained
-under `.slice/shared-joint-qualification-20261020-105144`. The expanded generator,
-axis supplement, aggregate verifier and source hashes are retained alongside the
-projects. Production parts were not changed to accommodate coupon extraction.
-The sliced inputs, flattened selected P2S/PETG Translucent settings, execution
-results, diagnostic logs and G-code remain in the helper's fresh job directories.
-These results establish digital geometry/toolpaths, not physical fit or load capacity.
+connected production material. The 2026-10-20 retention check found only a source
+snapshot under `.slice/shared-joint-qualification-20261020-105144`; the initial
+disconnected crop and its logs are unavailable there, and no alternative retained
+location has been verified. The expanded generator, axis supplement, aggregate
+verifier and source hashes remain alongside the later projects. Production parts
+were not changed to accommodate coupon extraction.
+
+The later helper directories retain sliced inputs, flattened selected P2S/PETG
+Translucent settings, execution results and diagnostic logs. G-code from
+`.slice/production-joint-triple-292-bycP3m` and
+`.slice/production-coupons-9ohDg2` is now stored in
+`.slice/evidence-20261020-superseded.tar.gz`, indexed by original repository-relative
+path and SHA-256 in `.slice/evidence-20261020-index.json`. Consult the local
+`.slice/README.md` restoration notes; these ignored artifacts are not included in
+a source-only clone. Restore only absent indexed members from the repository root
+with `tar -xkzf .slice/evidence-20261020-superseded.tar.gz -C . <original-member-path>`;
+`-k` refuses to overwrite existing evidence. These historical results establish
+their recorded digital geometry/toolpath scope, not physical fit or load capacity.
 
 
 ### Audit correction: exact browser export, 2026-10-20
@@ -183,3 +201,25 @@ The final command retains a failed diagnostic report and exits nonzero when the
 slicer emits internal errors, even when approximate functional coverage passes.
 Clean exact-stock toolpath qualification remains open pending a validated slicer
 correction. Physical assembly qualification also remains unperformed.
+
+
+### Cleanup provenance check, 2026-10-20
+
+Fresh generation from the cleaned source reproduces the reported 68-copy,
+23-plate assembly. Comparison with the retained exact browser download gives a
+maximum per-copy symmetric-difference volume of 0.000000524572 mm³, below the
+0.00001 mm³ comparison tolerance. This is material equivalence within that
+tolerance, not exact mesh or byte identity. The fresh source snapshot, generated
+project, material comparison and generation log are
+under `.slice/cleanup-implementation-20261020/exact-reported-current-source/`
+and `exact-reported-generation.log` in its parent directory.
+
+The strict stock-profile check was replayed against the **retained**
+`.slice/exact-browser-export-8zUbxQ` slice; it was not a new slicer run. The fresh
+`exact-reported-stock-check.json` in the cleanup directory reports the same two
+failure findings: 20 retained ZFiller diagnostics and no helper `report.json`,
+because the strict helper stopped on those diagnostics. All 736 nominal coverage
+probes still pass, with a worst distance of 0.2274804793 mm. Original evidence and
+source manifests remain unchanged. Material equivalence and diagnostic replay
+preserve their stated scope; they do not turn the failed exact-stock slice into
+clean toolpath qualification or establish physical fit/load behavior.

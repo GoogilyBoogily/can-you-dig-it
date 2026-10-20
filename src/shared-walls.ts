@@ -260,7 +260,7 @@ function planBoundaries(stacks: readonly ResolvedMixedStack[], lanes: readonly L
     const positions = (sites: Site[], kind: SiteKind) => sites.filter(site => site.kind === kind).map(site => site.position).sort((first, second) => first - second);
     const primaryCoverPins = positions(sites.pins, "primary-pin"), followerCoverPins = positions(sites.pins, "follower-pin");
     const pinPositions = [...primaryCoverPins, ...followerCoverPins].sort((first, second) => first - second);
-    const tiers: SharedWallTierSchedule[] = lanes[first.index].map((lane, tier) => ({
+    const tiers: SharedWallTierSchedule[] = lanes[first.index].map((_lane, tier) => ({
       laneRole: !first.options.cascade ? "top" : tier === 0 ? "bottom" : tier === first.options.tiers - 1 ? "top" : "mid",
       reversed: worldSign(first, tier) < 0,
       terminal: tier === first.options.tiers - 1 && !first.options.cover && !first.options.stackable,

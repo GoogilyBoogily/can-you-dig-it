@@ -22,13 +22,18 @@ For skills-only edits, validate skills and changed executable helpers as well.
 
 | Change | Existing suites to inspect/run |
 |---|---|
-| Kernel/local features | `arena`, `features`, `reusable-features`, `pose`, `rounded-cover-connectivity` |
-| Product dimensions/variants | `regress`, `parts`, `generation-boundaries`, `validation`, `solver`, `bed-orientation` |
+| Kernel/local features | `arena`, `features`, `reusable-features`, `pose`, `cover`, `rounded-cover-connectivity` |
+| Product dimensions/variants | `regress`, `parts`, `generation-boundaries`, `validation`, `solver`, `bed-orientation`, `minimum-lane-length` |
 | Assembly/queue/connectors | `assembly-contracts`, `cascade-gang-assembly`, `joint-retention-and-finish`, `concealed-cover`, `front`, `rear`, `stackable`, `lip-seat` |
-| Splits/patterns/Gridfinity | `split-conservation`, `splice`, `gang`, `pattern`, `hex`, `gridfinity`, `spec`, `islands`, `overhang` |
+| Splits/patterns/Gridfinity | `multiple-seams`, `section-printer-constraints`, `split-conservation`, `splice`, `t-slot-height`, `gang`, `pattern`, `hex`, `gridfinity`, `spec`, `islands`, `overhang`; browser `section-printer-constraints` |
+| Mixed stacks and retained connections | `mixed-layout`, `mixed-stack-options`, `mixed-connection`, `mixed-geometry`, `mixed-worker`, `mixed-reported-link`; browser `mixed`, `mixed-generation`, `mixed-reported-link`, `stack-depth` |
+| Shared walls and joint/cut planning | `shared-wall-layout`, `shared-wall-validation`, `shared-wall-production`, `shared-wall-review-fixes`, `shared-wall-independent-review`, `shared-wall-bearing-targets`, `shared-joint-planning`, `shared-joint-variants`, `shared-joint-audit-fixes`; browser `shared-walls`, `shared-joint-planning` |
+| Shared-interface prototype oracles | `shared-wall-crest`, `shared-wall-mechanics`, `shared-wall-mechanics-v2` |
+| Toolpath deposition, qualification and report safety | `toolpath-deposition`, `toolpath-qualification`, `toolpath-report-safety` |
+| Independent rows and support transitions | `rows-layout`, `independent-row-validation`, `independent-row-transfer`, `rows-assembly-contracts`, `rows-geometry`, `rows-worker`, `row-carrier-key-allocation`, `row-level-labels`; browser `independent-rows`, `row-recovery-and-guidance` |
 | Manufacturing/packing | `manufacturing-contracts`, `mesh-export-validation`, `shell-orientation`, `pack`, `packed-plan`, `export` |
 | Settings/estimates | `profiles`, `profile`, `profile-consistency`, `estimate-line-width`, `manufacturing-contracts`; browser `profile`, `estimates`, `generation` |
-| UI/sharing/lifecycle | Browser `share`, `generation`, `hash-navigation`, `assembly`, plus any affected settings tests |
+| UI/sharing/lifecycle | Browser `share`, `generation`, `hash-navigation`, `assembly`, `ux-workflow`, plus any affected settings tests |
 | Static server/build | `dev`, check/build, and browser suite against actual `dist/` |
 
 Unit filenames are `test/<name>.test.ts`; browser filenames are

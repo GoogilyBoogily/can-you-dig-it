@@ -18,7 +18,7 @@ import { geo } from '../test/geo';
 
 const directory = Bun.argv[2] ?? `.slice/grid-row-transfer-complete-${Date.now()}`;
 await mkdir(directory);
-const sourcePaths = ['prototypes/grid-row-transfer.ts', 'prototypes/grid-row-transfer-complete.ts',
+const sourcePaths = ['prototypes/grid-row-transfer-complete.ts',
   'prototypes/grid-row-transfer-verification.ts', 'prototypes/qualify-grid-row-transfer.ts',
   'test/independent-row-transfer.test.ts', 'test/geo.ts', 'profiles/index.json', 'bun.lock', 'package.json'];
 for await (const path of new Bun.Glob('src/**/*.ts').scan('.')) sourcePaths.push(path);

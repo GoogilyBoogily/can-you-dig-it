@@ -1,5 +1,11 @@
 # App shell: reset, dark, offline
 
+> **Historical proposal, partly implemented, 2026-10-20.** System/Light/Dark
+> themes and an explicit theme picker are implemented; the original no-toggle
+> decision below is superseded. A Start over action and offline service-worker
+> support remain proposals. Existing same-document link navigation is not a
+> general reset control. Read the current UI before implementing any remaining part.
+
 Three things every comparable web tool has and this one does not. None touches the solver,
 the geometry or the files.
 

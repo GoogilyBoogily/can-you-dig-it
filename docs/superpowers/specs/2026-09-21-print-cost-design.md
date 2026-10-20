@@ -1,5 +1,13 @@
 # Print cost: time, error, travel
 
+> **Current-status amendment, 2026-10-20.** Preserve the dated slice measurements
+> and rejected alternatives below. Their historical hours display and `JOB_FLOW`
+> calibration do not describe today's UI: universal hours were removed on
+> 2026-10-15, and built-part grams now use resolved settings in `src/estimate.ts`.
+> `slice.ts` still measures real time/grams; the solver's layout-card grams remain
+> coarse reference values. See [open questions](../../open-questions.md#project-wide)
+> for the remaining calibration and physical trials.
+
 ## Amended 2026-09-22, after review
 
 Where this block and the text below disagree, this block wins.

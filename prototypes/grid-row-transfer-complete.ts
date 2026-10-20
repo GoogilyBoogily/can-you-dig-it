@@ -1,7 +1,7 @@
 /** Complete, retained-wall 2-to-3 experiment. No production consumer imports it. */
 import type { Manifold } from 'manifold-3d';
 import type { Geo } from '../src/kernel';
-import { DEFAULTS, K, type MixedBuildRequest, type Vec3 } from '../src/model';
+import { DEFAULTS, K, type MixedBuildRequest } from '../src/model';
 import { resolveMixedBuild } from '../src/solver';
 import { mixedAssemblyCans, mixedAssemblyPlacements, mixedPartManifest, type MixedPartSource } from '../src/assembly';
 import { buildMixedGeometry } from '../src/mixed-geometry';
