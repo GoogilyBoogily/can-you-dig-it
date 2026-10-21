@@ -301,6 +301,7 @@ test("row editor, accessible ordering and assembly/part/plate canvases work in b
       await page.screenshot({ path: `/tmp/cyd-custom-rows-${screen.name}-${theme}-summary.png` });
       await cards(page).first().locator(".custom-lane-card").first().locator("h4").scrollIntoViewIfNeeded();
       await page.screenshot({ path: `/tmp/cyd-custom-rows-${screen.name}-${theme}-lane.png` });
+      await page.locator("#rowDetails > summary").click();
       await page.locator("#summary .custom-row-result").first().locator("ul").scrollIntoViewIfNeeded();
       await page.screenshot({ path: `/tmp/cyd-custom-rows-${screen.name}-${theme}-retained.png` });
       await page.locator("#viewer").scrollIntoViewIfNeeded(); await page.locator("#viewer").screenshot({ path: `/tmp/cyd-custom-rows-${screen.name}-${theme}-assembly.png` });

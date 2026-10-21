@@ -45,7 +45,7 @@ try {
     <h2 id="setupHeading" tabindex="-1">Setup</h2>
     <fieldset>
       <legend>Organizer</legend>
-      <label class="mode-picker">Can sizes
+      <label class="mode-picker">Organizer layout
         <select id="buildMode" name="buildMode">
           <option value="uniform">One size, automatically arranged</option>
           <option value="mixed">Different stacks side by side</option>
@@ -133,6 +133,7 @@ try {
         <label>Bed depth <input name="bedY" type="number" min="50" max="1000" step="1" value="256"><span>mm</span></label>
         <label>Build height <input name="bedZ" type="number" min="50" max="1000" step="1" value="256"><span>mm</span></label>
       </div>
+      <div role="status" aria-live="polite" aria-atomic="true"><p class="warn" id="setupVolumeWarning" hidden></p></div>
     </fieldset>
 
     <section class="layouts" id="layouts" aria-live="polite"></section>
@@ -252,6 +253,7 @@ try {
     <div class="results" id="results" hidden>
     <div class="summary" id="summary"></div>
     <div class="actions" id="printActions">
+      <div class="warn" id="printVolumeWarning" hidden></div>
       <button type="button" class="primary" id="dl3mf">Download 3MF project</button>
       <button type="button" id="dlstl">Download STL zip</button>
       <p class="hint">3MF opens arranged plates in Bambu Studio and includes selected or imported print settings when loaded. STL ZIP provides individual part models for other slicers; arrange plates and choose settings there. PETG with 0.20 mm layers is recommended: pins, tabs and ears use whole layers at 0.20 mm, not 0.28 mm.</p>

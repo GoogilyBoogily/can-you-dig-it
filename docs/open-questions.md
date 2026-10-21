@@ -184,6 +184,14 @@ PETG" 3MF is Bambu's 0.4 demo process plus a cooler filament. What's still open:
 - **Outer-wall acceleration was the "biggest lever" and isn't.** Raising it to 10000 saved
   0.8 % on the P2S (stock 6000) and 1.1 % on the X1C (stock 5000); PETG time is flow-capped,
   not acceleration-capped. Not baked. Don't re-open it without a slice that says otherwise.
+- **Resolved 2026-10-21: deliberate custom build-volume overrides remain available.**
+  Setup and Print show the current custom dimensions beside the active profile's
+  dimensions when they differ. Generation and packing use the custom volume;
+  3MF preserves the loaded profile bytes. The warning asks the user to confirm
+  the build volume in the slicer and does not block downloads. Picker/import and
+  shared-link printer precedence remain unchanged; pending targets use their
+  existing notice until resolved. An unknown profile volume is not a measured
+  mismatch.
 - **The bed keep-out is one rectangle.** `keepOutFromConfig` in `src/profiles.ts`
   takes the bounding box of `bed_exclude_area`, exact for every printer that has one
   today (X1, X1C, X1E, P1S, P1P: 18 × 28 mm front-left). An L-shaped area would need

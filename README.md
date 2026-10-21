@@ -10,8 +10,12 @@ Use **Setup / Preview / Print** to move directly between settings, the model and
 downloads; navigation keeps the current design and shared link intact. Printer,
 print-profile and custom build-volume controls stay in Setup, including when a
 design does not fit. Optional feeding, appearance, base and joint-fit settings
-expand in place. Print shows downloads before plate and stack details; the material
-estimate expands to show its assumptions.
+expand in place. **Organizer layout** selects automatic arrangements, different stacks
+or custom rows. Print shows downloads before plate, stack and row details; the
+material estimate expands to show its assumptions. A custom build volume remains
+available when it differs from loaded print settings: the warning shows both
+volumes, packing uses the custom dimensions, and the 3MF preserves the loaded
+settings. Confirm the build volume in your slicer before printing.
 
 Choose **Different stacks side by side** to make one connected organizer from
 neighboring stacks. Each stack has its own can preset or custom dimensions, exact

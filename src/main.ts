@@ -632,6 +632,7 @@ form.addEventListener("input", (e) => {
   const t = e.target as HTMLInputElement | HTMLSelectElement;
   // Profile controls have their own change handlers. Only bed inputs change geometry.
   if (t.closest(".profile")) return;
+  if (["bedX", "bedY", "bedZ"].includes(t.name)) showVolumeWarning();
   if (t.closest("#customRows")) { editIndependentRowInput(t); return; }
   const stack = t.closest<HTMLElement>(".stack-card");
   if (stack) {
@@ -1095,6 +1096,7 @@ function renderResults() {
   const focusedAction = printActions.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
   const estimateWasOpen = $<HTMLDetailsElement>("estimateDetails")?.open ?? false;
   const stackDetailsWereOpen = $<HTMLDetailsElement>("stackDetails")?.open ?? false;
+  const rowDetailsWereOpen = $<HTMLDetailsElement>("rowDetails")?.open ?? false;
   const dimensionsWereOpen = $<HTMLDetailsElement>("dimensionDetails")?.open ?? false;
   const quantitiesWereOpen = $<HTMLDetailsElement>("quantityDetails")?.open ?? false;
   const focusedDetail = document.activeElement?.matches("#summary details[id] > summary")
@@ -1157,6 +1159,11 @@ function renderResults() {
   if (stackSections.length) {
     const detail = document.createElement("details"); detail.id = "stackDetails"; detail.className = "result-details"; detail.open = stackDetailsWereOpen;
     const heading = document.createElement("summary"); heading.textContent = "Details for each stack"; detail.append(heading, ...stackSections); estimate.after(detail);
+  }
+  const rowSections = [...summary.querySelectorAll(".custom-row-result")];
+  if (rowSections.length) {
+    const detail = document.createElement("details"); detail.id = "rowDetails"; detail.className = "result-details"; detail.open = rowDetailsWereOpen;
+    const heading = document.createElement("summary"); heading.textContent = "Details for each row"; detail.append(heading, ...rowSections); estimate.after(detail);
   }
   const quantities = document.createElement("details"); quantities.id = "quantityDetails";
   quantities.className = "result-details"; quantities.open = quantitiesWereOpen;
@@ -1395,6 +1402,29 @@ let customProfileSettings: boolean | null = false; // null until the catalogue c
 let customShareMessage = "";
 /** The loaded printer's keep-out area, which the packer has to leave clear. */
 let keepOut: [number, number, number, number][] = [];
+/** Presentation metadata only: custom form dimensions still own generation and packing. */
+let profileVolume: [number, number, number] | null = null;
+
+function showVolumeWarning() {
+  const dimensions = ["bedX", "bedY", "bedZ"].map(name => {
+    const input = form.elements.namedItem(name) as HTMLInputElement;
+    return input.value.trim() ? input.valueAsNumber : NaN;
+  });
+  const valid = dimensions.every((dimension, axis) => {
+    const limit = LIMITS[["bedX", "bedY", "bedZ"][axis]]!;
+    return Number.isFinite(dimension) && dimension >= limit.min && dimension <= limit.max;
+  });
+  // A link's pending target may replace the provisional saved profile.
+  const mismatch = !hashPicks && profileVolume && valid && dimensions.some((dimension, axis) => dimension !== profileVolume![axis]);
+  const text = mismatch
+    ? `Custom build volume: ${dimensions.join(" × ")} mm. Loaded print settings specify ${profileVolume!.join(" × ")} mm. Parts are arranged for the custom volume; the 3MF keeps the loaded print settings. Confirm the build volume in your slicer before printing.`
+    : "";
+  for (const id of ["setupVolumeWarning", "printVolumeWarning"]) {
+    const warning = $(id);
+    if (warning.textContent !== text) warning.textContent = text;
+    warning.hidden = !text;
+  }
+}
 
 // textContent, not innerHTML: the file name is whatever the user named the file.
 function showProfile() {
@@ -1406,7 +1436,15 @@ function showProfile() {
   // The plates are packed round the printer's keep-out, so a new one repacks them. A
   // profile that cannot say where it is packs as if there were none, and says why.
   let next: typeof keepOut = [], picks: Picks | null = null, note = "";
+  profileVolume = null;
   if (profile) {
+    try {
+      const volume = bedFromConfig(profile.config);
+      if (!volume.every(dimension => Number.isFinite(dimension) && dimension > 0)) throw new Error("profile build dimensions must be positive finite numbers");
+      profileVolume = volume;
+    } catch (error) {
+      console.warn("the loaded print settings give no usable build volume to compare with the custom volume", error);
+    }
     try { next = keepOutFromConfig(profile.config); } catch (err) {
       console.warn("ignoring the profile's keep-out area", err);
       note = ` Its keep-out area is unreadable (${reason(err)}), so plates are packed as if it had none.`;
@@ -1444,6 +1482,7 @@ function showProfile() {
     $("profileNow").textContent += ` Couldn't load the printer list, so only a 3MF can supply print settings: ${catalogueFailure}`;
   $("profileClear").hidden = !profile && !hashPicks;
   if (index) showPicks(picks);
+  showVolumeWarning();
   refreshEstimates();
   setBuildPending(buildPending);
   if (built && !buildPending) renderResults();
@@ -1571,6 +1610,7 @@ function followBed(bed: [number, number, number]) {
     if (Number(input.value) === bed[axis]) return;
     input.value = String(bed[axis]); changed = true;
   });
+  showVolumeWarning();
   if (changed) refit(chosenIndex);
   queueHash(); // the picks or the bed are in the link now
 }
@@ -1762,7 +1802,7 @@ function loadHash() {
       }
     } catch (error) {
       console.warn("Rejected the custom-row link", error);
-      incomingDesignError = `Couldn't read this custom-row link: ${reason(error)}. Open a valid link or change Build mode to start a new design.`;
+      incomingDesignError = `Couldn't read this custom-row link: ${reason(error)}. Open a valid link or change Organizer layout to start a new design.`;
     }
     syncMode();
   } else if (q.has("mode") || q.has("v")) {
@@ -1785,7 +1825,7 @@ function loadHash() {
       }
     } catch (error) {
       console.warn("Rejected the mixed-organizer link", error);
-      incomingDesignError = `Couldn't read this mixed-organizer link: ${reason(error)}. Open a valid link or change Build mode to start a new design.`;
+      incomingDesignError = `Couldn't read this mixed-organizer link: ${reason(error)}. Open a valid link or change Organizer layout to start a new design.`;
     }
     syncMode();
   }
@@ -1832,6 +1872,7 @@ $("share").addEventListener("click", async () => {
 const arrivedWithHash = location.hash.length > 0;
 const requestedLayout = loadHash();
 restoreProfileBed();
+showVolumeWarning();
 refit(requestedLayout);
 syncJoins();
 updateControlSummaries();

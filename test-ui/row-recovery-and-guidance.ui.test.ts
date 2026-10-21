@@ -110,7 +110,7 @@ test("corrupt row JSON remains blocked across unrelated edits until explicit mod
   try {
     const parameters = rowParameters(); parameters.set("rows", "{broken");
     await page.goto(`${address}#${parameters}`); await rejected(page);
-    expect(await page.locator("#status").innerText()).toContain("Open a valid link or change Build mode to start a new design");
+    expect(await page.locator("#status").innerText()).toContain("Open a valid link or change Organizer layout to start a new design");
     const originalHash = new URL(page.url()).hash;
     await page.locator('[name="w"]').fill("601"); await page.waitForTimeout(400); await rejected(page);
     expect(new URL(page.url()).hash).toBe(originalHash);
@@ -150,7 +150,7 @@ test("malformed mixed JSON explains explicit recovery without promoting defaults
   try {
     const parameters = mixedParameters(); parameters.set("stacks", "{broken");
     await page.goto(`${address}#${parameters}`); await rejected(page);
-    expect(await page.locator("#status").innerText()).toContain("Open a valid link or change Build mode to start a new design");
+    expect(await page.locator("#status").innerText()).toContain("Open a valid link or change Organizer layout to start a new design");
     await page.locator('[name="w"]').fill("601"); await page.waitForTimeout(400); await rejected(page);
     await page.selectOption("#buildMode", "uniform"); await ready(page);
   } finally { await page.close(); }
