@@ -1,6 +1,6 @@
 // Turns "the space I have" into ranked layouts. Pure arithmetic - runs live
 // in the UI before any geometry is built.
-import { K, solve, check, laneLengthFor, baseHeight, gangReach, outerTongues, type Options, type Derived } from "./geometry";
+import { K, solve, check, laneLengthFor, minimumLaneLength, baseHeight, gangReach, outerTongues, type Options, type Derived } from "./geometry";
 import { coverThicknessOf, snapTop } from "./features/joints";
 import { DEFAULTS, type MixedBuildRequest, type ResolvedMixedStack, type MixedBoundaryConnection, type MixedBoundaryPlan } from "./model";
 import { mixedConnections, rearTier } from "./layout";
@@ -69,6 +69,8 @@ export function resolveMixedBuild(space: Space, request: MixedBuildRequest): Mix
     if (options.rearLoad && options.cascade) {
       if (options.stackable) throw new Error(`${label}: rear loading cannot be combined with a stackable cascade top`);
       if (stack.tiers === "auto" && tiers % 2 === 0) tiers--;
+      if (stack.tiers === "auto" && maximumTiers >= 2 && tiers < 3)
+        throw new Error(`${label}: rear loading requires at least three odd cascade tiers; increase shelf height, turn rear loading off, or choose separate tiers`);
     }
     if (options.cascade && stack.tiers === 1)
       throw new Error(`${label}: auto-feed between tiers requires at least two cascade tiers; choose separate tiers for a single-tier stack`);
@@ -122,8 +124,8 @@ export function resolveMixedBuild(space: Space, request: MixedBuildRequest): Mix
  *
  *  Width: a grid lane stands on its own floor with no side gap, and its pitch bottoms out
  *  at OW + 2 * gridGap however few cells the floor ends up with, so the narrowest grid
- *  shelf is the lane's own width (or one cell, whichever is larger). shelfCells is not
- *  read: the caller's shelf is the one that did not fit.
+ *  shelf is the lane's own width (or one cell, whichever is larger). Candidate checks
+ *  use shelfCells derived from the actual shelf rather than the caller's defaults.
  *
  *  Height: H grows with the lane's length at any slope, and the depth is what sets the
  *  length, so this needs the space. Take the shallowest tier the depth allows - the
@@ -131,11 +133,21 @@ export function resolveMixedBuild(space: Space, request: MixedBuildRequest): Mix
  *  10 mm at slope 10, in both directions: it turned away shelves that fit, and told a
  *  user a height was enough when the same message came back at it. */
 export function laneNeeds(base: Options, space: Space): { w: number; h: number } {
-  const seed = { ...base, cascade: false, length: 200 };
+  const seed: Options = { ...base, cascade: false, length: 200,
+    shelfCells: [Math.floor((space.d - space.front) / K.gridPitch), Math.floor(space.w / K.gridPitch)] };
   // a lone lane keeps SIDE_GAP a side, and its outer tongues have to fit inside one of them
   const w = base.base === "gridfinity" ? Math.max(solve(seed).OW, K.gridPitch) : Math.max(solve(seed).gangPitch + 2 * SIDE_GAP, rowWidth(1, seed, solve(seed)) + SIDE_GAP);
   const lengths = candidateLengths(space.d - space.front, seed);
-  const heights = lengths.map((length) => solve({ ...seed, length }).H);
+  // An exact fallback can require less height than its rounded preference. At
+  // that lower shelf height the preference fails, so the fallback is eligible.
+  const heights = lengths.flatMap(({ preferred, exact }) => [preferred, ...(exact === undefined ? [] : [exact])])
+    .filter(length => length <= space.d - space.front).flatMap(length => {
+      const options = { ...seed, length, lanesWide: 1, tiers: 1 };
+      const derived = solve(options);
+      const depth = options.base === "gridfinity" ? derived.foot[2] - derived.foot[0] : derived.L;
+      return depth <= space.d - space.front && !check(options, derived).some(message => message.startsWith("FAIL"))
+        ? [derived.H] : [];
+    });
   return { w, h: baseHeight(base) + (heights.length ? Math.min(...heights) : solve(seed).H) + topAllowance(base) };
 }
 
@@ -151,8 +163,11 @@ export function fitSpace(space: Space, base: Options, opts: { cascade: boolean }
     const lanesMax = lanesAcross(space, seed);
     if (lanesMax < 1) continue; // not even one lane fits across; say so by offering nothing
     const seen = new Set<number>();
-    for (const length of candidateLengths(usableD, seed)) {
-      const layout = layoutFor({ ...seed, length, lanesWide: lanesMax, tiers: 1 }, space, style);
+    for (const { preferred, exact } of candidateLengths(usableD, seed)) {
+      const preferredLayout = preferred <= usableD
+        ? layoutFor({ ...seed, length: preferred, lanesWide: lanesMax, tiers: 1 }, space, style) : null;
+      const layout = preferredLayout ?? (exact === undefined ? null
+        : layoutFor({ ...seed, length: exact, lanesWide: lanesMax, tiers: 1 }, space, style));
       if (!layout || seen.has(layout.derived.L)) continue;
       seen.add(layout.derived.L);
       out.push(layout);
@@ -187,26 +202,38 @@ function lanesAcross(space: Space, seed: Options): number {
 /** Lane lengths worth trying: as long as fits, the single-plate size, and the shortest
  *  lane for every whole-can count under that - deck that holds no can is filament and
  *  shelf spent on nothing, and what it frees at the front is where a hand goes. */
-function candidateLengths(usableD: number, seed: Options): number[] {
-  const lengths = new Set<number>();
-  const bedLengths = seed.bed.slice(0, 2).map((length) => length - 2 * seed.bedMargin);
-  const maxLen = usableD;
-  lengths.add(Math.floor(maxLen));
-  // The single-plate size is only a candidate while it still fits the shelf.
-  for (const length of bedLengths) {
-    lengths.add(Math.floor(Math.min(maxLen, length)));
-    lengths.add(Math.floor(Math.min(maxLen, 2 * (length - 10))));
+function candidateLengths(usableD: number, seed: Options): { preferred: number; exact?: number }[] {
+  const minimum = minimumLaneLength(seed);
+  const lengths = new Map<number, { preferred: number; exact?: number }>();
+  const addWhole = (length: number) => {
+    if (length >= minimum && length <= usableD) lengths.set(length, { preferred: length });
+  };
+  const addThreshold = (exact: number) => {
+    if (exact < minimum || exact > usableD) return;
+    const preferred = Math.ceil(exact);
+    // Distinct physical thresholds may share a ceiling. Keep each fallback so
+    // a failed rounded candidate cannot hide the higher-capacity exact length.
+    lengths.set(exact, { preferred, ...(exact === preferred ? {} : { exact }) });
+  };
+  addWhole(Math.floor(usableD));
+  for (const bedLength of seed.bed.slice(0, 2)) {
+    const length = bedLength - 2 * seed.bedMargin;
+    addWhole(Math.floor(Math.min(usableD, length)));
+    addWhole(Math.floor(Math.min(usableD, 2 * (length - 10))));
   }
   for (const bottom of seed.cascade ? [false, true] : [false]) {
-    for (let cans = 1; laneLengthFor(seed, cans, bottom) <= maxLen; cans++) lengths.add(Math.ceil(laneLengthFor(seed, cans, bottom)));
+    for (let cans = 1; laneLengthFor(seed, cans, bottom) <= usableD; cans++) addThreshold(laneLengthFor(seed, cans, bottom));
   }
-  return [...lengths].filter((length) => length >= 120);
+  addThreshold(minimum);
+  return [...lengths.values()];
 }
 
 /** The layout of `o` with as many tiers as the shelf's height takes, or null when it
  *  cannot be built: no tier fits, a cascade of one, or check() fails it. */
 function layoutFor(o: Options, space: Space, style: Style): Layout | null {
   const d = solve(o);
+  const depth = o.base === "gridfinity" ? d.foot[2] - d.foot[0] : d.L;
+  if (depth > space.d - space.front) return null;
   const cascade = o.cascade;
   const riser = baseHeight(o);
   const tierH = space.h - riser - topAllowance(o);
@@ -233,7 +260,7 @@ function layoutFor(o: Options, space: Space, style: Style): Layout | null {
   const coverGrams = o.cover ? (o.design === "minimal" ? 112 : 132) : 0;
   return {
     options: o, derived: d, cans: perLane * lanesMax,
-    footprint: [grid ? (lanesMax - 1) * d.gangPitch + d.foot[3] - d.foot[1] : rowWidth(lanesMax, o, d), grid ? d.foot[2] - d.foot[0] : d.L, height],
+    footprint: [grid ? (lanesMax - 1) * d.gangPitch + d.foot[3] - d.foot[1] : rowWidth(lanesMax, o, d), depth, height],
     gramsEst: (lanes * laneGrams + lanesMax * coverGrams) * (d.L / 480) + lanesMax * 8,
     warnings: w, style,
   };

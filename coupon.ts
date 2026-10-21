@@ -31,7 +31,7 @@ import { DEFAULTS, Geo, solve, laneOf, buildDeck, buildWall, buildEndWall, build
 import { buildSeamKey, wallSeamHeights, coverSeamPositions, endWallTabPositions } from "./src/features/joints";
 import { lay, platePose } from "./src/features/pose";
 import { pack, threeMf, meshDataOf, inspectMesh } from "./src/export";
-import { composeProfile, defaultPicks, filamentsFor, keepOutFromConfig, type ProfileIndex } from "./src/profiles";
+import { composeProfile, defaultPicks, filamentsFor, bedFromConfig, keepOutFromConfig, type ProfileIndex } from "./src/profiles";
 
 const machine = process.argv[2] ?? "Bambu Lab P2S 0.4 nozzle";
 // Keep the previous print's evidence intact. A caller can supply a fresh output path
@@ -39,9 +39,22 @@ const machine = process.argv[2] ?? "Bambu Lab P2S 0.4 nozzle";
 const out = process.argv[3] ?? (await Bun.file("coupon.3mf").exists() ? `.slice/coupon-${Date.now()}/coupon.3mf` : "coupon.3mf");
 if (await Bun.file(out).exists()) throw new Error(`Refusing to overwrite existing coupon ${out}; choose a fresh output path`);
 
-const wasm = await Module(); wasm.setup();
-const g = new Geo(wasm), o = DEFAULTS, d = solve(o), ln = laneOf(o, d, "top");
+const index: ProfileIndex = await Bun.file("profiles/index.json").json();
+const filament = filamentsFor(index, machine).find((f) => f.label === "Bambu PETG Translucent");
+if (!filament) throw new Error(`${machine} has no Bambu PETG Translucent preset`);
+const picks = { ...defaultPicks(index, machine), filament: filament.name, translucent: true };
+// "High Temp Plate" is Bambu's config name for the smooth PEI plate; the app writes the
+// printer's default, textured, and has no plate picker
+const config = JSON.parse(new TextDecoder().decode(composeProfile(index, picks)));
+const profile = new TextEncoder().encode(JSON.stringify({ ...config, curr_bed_type: "High Temp Plate" }, null, 2));
+const keepOut = keepOutFromConfig(profile);
+const o = { ...DEFAULTS, bed: bedFromConfig(profile), bedKeepOut: keepOut };
+const d = solve(o), ln = laneOf(o, d, "top");
+if (d.seams.length !== 1 || Math.abs(d.seams[0]) > 1e-6)
+  throw new Error(`Unsupported coupon scope for ${machine}, bed ${o.bed.join(" × ")} mm: fixed windows require exactly two sections with one seam at 0 mm; actual plan has ${d.seams.length + 1} sections with seams [${d.seams.join(", ")}] mm`);
 if (!d.split || ln.tongues.length === 0) throw new Error("the default lane no longer splits or gangs; pick new windows");
+const wasm = await Module(); wasm.setup();
+const g = new Geo(wasm);
 
 // A box window in the lane frame: x from x0 to x1, everything in y and z unless given.
 const BIG = 1000;
@@ -146,21 +159,12 @@ for (const piece of pieces) {
   if (unsupported > 0.01) throw new Error(`${piece.name} has ${unsupported.toFixed(3)} mm² of unsupported downward faces`);
 }
 
-const index: ProfileIndex = await Bun.file("profiles/index.json").json();
-const filament = filamentsFor(index, machine).find((f) => f.label === "Bambu PETG Translucent");
-if (!filament) throw new Error(`${machine} has no Bambu PETG Translucent preset`);
-const picks = { ...defaultPicks(index, machine), filament: filament.name, translucent: true };
-// "High Temp Plate" is Bambu's config name for the smooth PEI plate; the app writes the
-// printer's default, textured, and has no plate picker
-const config = JSON.parse(new TextDecoder().decode(composeProfile(index, picks)));
-const profile = new TextEncoder().encode(JSON.stringify({ ...config, curr_bed_type: "High Temp Plate" }, null, 2));
 const parts = pieces.map((piece) => {
   const mesh = meshDataOf(piece.name, piece.mesh.getMesh());
   const degenerateFacets = inspectMesh(mesh, true);
   if (degenerateFacets) console.warn(`${piece.name}: ${degenerateFacets} zero-area kernel facets retained`);
   return { mesh, qty: piece.qty };
 });
-const keepOut = keepOutFromConfig(profile);
 const placed = pack(parts, o.bed, o.bedMargin, undefined, keepOut);
 for (const [index, copy] of placed.entries()) {
   const bounds = copy.bbox, tolerance = 1e-3;

@@ -16,7 +16,7 @@ import { mkdirSync, mkdtempSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { DEFAULTS, DENSITY, Geo, solve, buildAll, partList, filamentGrams } from "./src/geometry";
 import { pack, threeMf, meshDataOf } from "./src/export";
-import { composeProfile, defaultPicks, filamentsFor, keepOutFromConfig, type ProfileIndex } from "./src/profiles";
+import { composeProfile, defaultPicks, filamentsFor, bedFromConfig, keepOutFromConfig, type ProfileIndex } from "./src/profiles";
 
 const APP = "/Applications/BambuStudio.app/Contents";
 const machine = process.argv[2] ?? "Bambu Lab P2S 0.4 nozzle";
@@ -26,15 +26,17 @@ const out = mkdtempSync(resolve(".slice", "run-"));
 console.log(`Slice artifacts: ${out}`);
 
 // the default job, packed and written the way the worker does it
-const wasm = await Module(); wasm.setup();
-const g = new Geo(wasm), o = DEFAULTS;
-const parts = partList(buildAll(g, o, solve(o)), o).map((p) => {
-  return { mesh: meshDataOf(p.name, p.mesh.getMesh()), qty: p.qty, grams: filamentGrams(p.mesh) };
-});
 const index: ProfileIndex = await Bun.file("profiles/index.json").json();
 const picks = { ...defaultPicks(index, machine), filament: filamentsFor(index, machine).find((f) => f.label === "Bambu PETG Basic")!.name };
 const profile = composeProfile(index, picks);
-const placed = pack(parts, o.bed, o.bedMargin, undefined, keepOutFromConfig(profile));
+const keepOut = keepOutFromConfig(profile);
+const o = { ...DEFAULTS, bed: bedFromConfig(profile), bedKeepOut: keepOut };
+const wasm = await Module(); wasm.setup();
+const g = new Geo(wasm);
+const parts = partList(buildAll(g, o, solve(o)), o).map((p) => {
+  return { mesh: meshDataOf(p.name, p.mesh.getMesh()), qty: p.qty, grams: filamentGrams(p.mesh) };
+});
+const placed = pack(parts, o.bed, o.bedMargin, undefined, keepOut);
 await Bun.write(join(out, "job.3mf"), threeMf(placed, o.bed, { profile }));
 
 // the three presets, inherits chains flattened

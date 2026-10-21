@@ -1,6 +1,6 @@
 import { previewCounts, mixedPreviewCounts, independentRowsPreviewCounts } from "./assembly";
 import { estimateSettings } from "./estimate";
-import { DEFAULTS, K, minimumLaneLength, rearTier, type Options } from "./geometry";
+import { DEFAULTS, K, minimumLaneLength, solve, check, rearTier, type Options } from "./geometry";
 import { fitSpace, laneNeeds, resolveMixedBuild, type Layout, type Space, type MixedLayout } from "./solver";
 import { INDEPENDENT_ROWS_LIMITS, type MixedStackRequest, type IndependentLaneRequest, type IndependentRowRequest } from "./model";
 import { resolveIndependentRows, type IndependentRowsLayout } from "./rows";
@@ -35,7 +35,9 @@ themeSelect.addEventListener("change", () => {
   }
 });
 
+let statusRevision = 0;
 function setStatus(text: string, busy = false) {
+  statusRevision++;
   const s = $("status"); s.textContent = text; s.classList.toggle("busy", busy);
   if (!$("viewerMessage").hidden) $("viewerMessage").textContent = text;
   $("printRecovery").querySelector("p")!.textContent = `${text} Review shelf, cans and printer in Setup.`;
@@ -65,9 +67,12 @@ let worker = startWorker();
 
 let layouts: BuildLayout[] = [];
 let chosen: BuildLayout | null = null;
+let standardArrangement: { style: Layout["style"]; tiers: number; lanesWide: number; length: number } | undefined;
 let chosenIndex = 0; // position in the ranked list; the hash carries it so a shared link opens on the same layout
 let built: { parts: PartOut[]; plan: PackedPlan; nplates: number; layout: BuildLayout } | null = null;
 let buildId = 0, exportId = 0, buildTimer = 0;
+let buildStatusRevision = 0;
+let activeExport: { id: number; buildId: number; format: "3mf" | "stl"; statusRevision: number } | null = null;
 let buildPending = false; // a build is queued or in flight; exporting now would save stale geometry
 let inFlightBuildIdentifier: number | null = null;
 let pendingBuild: Extract<Req, { type: "build" | "build-mixed" | "build-rows" }> | null = null;
@@ -470,11 +475,12 @@ function updateControlSummaries() {
   $("fitSummary").textContent = `${Number(value("fit")).toFixed(2)} mm added clearance`;
 }
 
-function editDesign() {
+function editDesign(retainArrangement = false) {
+  const previous = retainArrangement ? standardArrangement : undefined;
   updateControlSummaries();
   updateStackSummaries();
   updateIndependentRowSummaries();
-  refit();
+  refit(0, previous);
   queueHash();
 }
 
@@ -656,7 +662,7 @@ form.addEventListener("input", (e) => {
     syncMode();
   }
   if (t.dataset.stackField === "tierMode" || t.dataset.stackField === "tiers") updateStackActions();
-  editDesign(); // first refit resets the chosen layout, which the hash carries
+  editDesign(["pattern", "hexR", "hexAuto", "solid", "design"].includes(t.name));
 });
 
 /** On a grid the baseplate joins the lanes, so the side selects have nothing to say. */
@@ -668,8 +674,11 @@ form.addEventListener("submit", (e) => e.preventDefault());
 
 // ------------------------------------------------------------- layouts
 /** Re-rank layouts for the form as it stands and pick `want`, or the best one when that is out of range. */
-function refit(want = 0) {
-  exportId++; // any new intent also retires a file already being prepared
+function refit(want = 0, previous?: typeof standardArrangement) {
+  // Appearance validation may temporarily clear the built design. Keep only its
+  // arrangement identity for the next keystroke; structural intent starts fresh.
+  if (!previous) standardArrangement = undefined;
+  retireExport("the design changed");
   if (buildMode.value === "mixed") updateStackDepthControls();
   if (buildMode.value === "rows") clearIndependentRowsResolution();
   const incomingError = incomingLinkError();
@@ -721,23 +730,46 @@ function refit(want = 0) {
   if (!layouts.length) {
     const need = laneNeeds(base, space);
     const usableDepth = space.d - space.front;
-    const nothing = usableDepth < 120
-      ? `Nothing fits. Usable depth is ${usableDepth.toFixed(0)} mm after the front gap; lanes need at least 120 mm. Increase shelf depth or reduce the front gap.`
-      : `Nothing fits. A single lane needs ${need.w.toFixed(0)} mm of width and ${need.h.toFixed(0)} mm of height. Check usable shelf depth (${usableDepth.toFixed(0)} mm), front gap and printer build volume too.`;
-    box.innerHTML = `<p class="empty">${nothing}</p>`;
+    const diagnosticOptions: Options = { ...base, cascade: false, lanesWide: 1, tiers: 1,
+      shelfCells: [Math.floor(usableDepth / K.gridPitch), Math.floor(space.w / K.gridPitch)] };
+    const minimum = minimumLaneLength(diagnosticOptions);
+    let nothing: string;
+    if (usableDepth < minimum) {
+      nothing = `Nothing fits. Usable depth is ${usableDepth.toFixed(0)} mm after the front gap; lanes need at least ${Number(minimum.toFixed(3))} mm. Increase shelf depth or reduce the front gap.`;
+    } else {
+      diagnosticOptions.length = Math.ceil(minimum) <= usableDepth ? Math.ceil(minimum) : minimum;
+      let failures = check(diagnosticOptions, solve(diagnosticOptions)).filter(message => message.startsWith("FAIL"));
+      if (failures.length && diagnosticOptions.length !== minimum) {
+        diagnosticOptions.length = minimum;
+        failures = check(diagnosticOptions, solve(diagnosticOptions)).filter(message => message.startsWith("FAIL"));
+      }
+      nothing = failures.length
+        ? `Nothing fits. A minimum-length separate tier cannot print with these printer settings: ${failures.join("; ")}. Check the printer build volume and can size.`
+        : `Nothing fits. A single lane needs ${need.w.toFixed(0)} mm of width and ${need.h.toFixed(0)} mm of height. Check usable shelf depth (${usableDepth.toFixed(0)} mm), front gap and printer build volume too.`;
+    }
+    const message = document.createElement("p"); message.className = "empty"; message.textContent = nothing;
+    box.appendChild(message);
     setStatus(nothing);
     dropBuild();
     return;
   }
   const h = document.createElement("h2"); h.textContent = "Layouts that fit"; box.appendChild(h);
-  const start = layouts[want] ? want : 0; // a hash can say layout=-1 or 1.5; both fall back to the best
+  const retainedIndex = previous ? candidates.findIndex(candidate => candidate.style === previous.style
+    && candidate.options.tiers === previous.tiers && candidate.options.lanesWide === previous.lanesWide
+    && candidate.derived.L === previous.length) : -1;
+  const start = previous ? Math.max(0, retainedIndex) : layouts[want] ? want : 0;
+  if (previous && retainedIndex < 0) {
+    const notice = document.createElement("p"); notice.className = "hint"; notice.setAttribute("role", "status");
+    notice.textContent = "Your previous arrangement is unavailable with these settings. The first fitting layout is selected.";
+    box.append(notice);
+  }
   candidates.forEach((l, i) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "layout"; b.setAttribute("aria-pressed", String(i === start));
     const d = l.derived;
     const perDeck = l.style === "cascade" ? `${d.nBottom} on the bottom deck, ${d.n} per upper deck` : `${d.n} per deck`;
     b.innerHTML = `<span class="cans">${l.cans}<small>cans</small></span>
-      <span class="line">${l.options.lanesWide} lane${l.options.lanesWide > 1 ? "s" : ""} wide × ${l.options.tiers} tier${l.options.tiers > 1 ? "s" : ""}, ${l.style === "cascade" ? "auto-feed" : "flat"}</span>
+      <span class="line">${l.options.lanesWide} lane${l.options.lanesWide > 1 ? "s" : ""} wide × ${l.options.tiers} tier${l.options.tiers > 1 ? "s" : ""}, ${l.style === "cascade" ? "auto-feed" : "separate tiers"}</span>
       <span class="line muted">${l.footprint.map((v) => v.toFixed(0)).join(" × ")} mm · ${perDeck} · ~${(l.gramsEst / 1000).toFixed(1)} kg</span>`;
     b.addEventListener("click", () => { box.querySelectorAll(".layout").forEach((x) => x.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", "true"); choose(i); syncHash(); });
     box.appendChild(b);
@@ -754,6 +786,8 @@ function rejectDesign(message: string, prefix = "Check your design") {
 function choose(i: number) {
   $("viewerMessage").hidden = true;
   chosen = layouts[i];
+  standardArrangement = isMixedLayout(chosen) || isIndependentRowsLayout(chosen) ? undefined
+    : { style: chosen.style, tiers: chosen.options.tiers, lanesWide: chosen.options.lanesWide, length: chosen.derived.L };
   const hasSharedWalls = isMixedLayout(chosen) && chosen.boundaries?.some((boundary) => boundary.kind === "shared") === true;
   $("sharedWallAssembly").hidden = !hasSharedWalls;
   $("mixedAssembly").hidden = !isMixedLayout(chosen) || hasSharedWalls;
@@ -769,11 +803,12 @@ function choose(i: number) {
   // moved on, so a result still carrying the old id would be welded to the new layout:
   // new capacity over old geometry, and the downloads unlocked on top of it.
   buildId++;
-  exportId++;
+  retireExport("the selected arrangement changed");
   clearTimeout(buildTimer);
   pendingBuild = null;
   pendingEstimate = null;
   setBuildPending(true);
+  buildStatusRevision = statusRevision;
   buildTimer = window.setTimeout(build, 250);
 }
 
@@ -781,7 +816,7 @@ function choose(i: number) {
  *  downloads cannot hand out geometry for numbers that are gone. */
 function dropBuild() {
   buildId++;
-  exportId++;
+  retireExport("the design is no longer ready to print");
   clearTimeout(buildTimer);
   pendingBuild = null;
   buildPending = false;
@@ -808,7 +843,13 @@ function dropBuild() {
 /** Downloads export whatever the worker built last, so block them until it matches the screen. */
 function setBuildPending(pending: boolean) {
   buildPending = pending;
-  for (const id of ["dl3mf", "dlstl"]) $<HTMLButtonElement>(id).disabled = pending;
+  for (const id of ["dl3mf", "dlstl"]) $<HTMLButtonElement>(id).disabled = pending || !built || !chosen || !!hashPicks;
+  $("profileClear").hidden = !profile && !hashPicks;
+  printTargetNotice.hidden = !hashPicks;
+  printTargetNotice.textContent = catalogueFailure
+    ? `Downloads are paused because this link's printer settings could not be loaded: ${catalogueFailure}. Import a 3MF or Clear print settings to continue. Preview and Share remain available.`
+    : "Downloads wait for this link's printer settings to load. Preview and Share remain available; import a 3MF or Clear print settings to use another target.";
+  if (profile) printTargetNotice.textContent += " Clear removes saved print settings.";
 }
 
 // ------------------------------------------------------------- build
@@ -817,7 +858,10 @@ function build() {
   if (workerDead) { setStatus(workerDead); return; } // posting to a dead worker would only overwrite the message
   const id = buildId; // choose() already claimed it
   setBuildPending(true);
-  setStatus("Building parts…", true);
+  if (buildStatusRevision === statusRevision) {
+    setStatus("Building parts…", true);
+    buildStatusRevision = statusRevision;
+  }
   const settings = estimateSettings(profile?.config, index ?? undefined);
   const req: Req = isIndependentRowsLayout(chosen)
     ? { type: "build-rows", id, layout: chosen, keepOut, estimateSettings: settings }
@@ -851,6 +895,7 @@ function startWorker(): Worker {
  *  once: a layout that aborts the kernel every time gets an error, not a loop. `last`,
  *  the export source, dies too; the rebuild restores it and the downloads wait for it. */
 function restartWorker(r: Extract<Res, { type: "error" }>) {
+  retireExport("the geometry engine restarted");
   worker.terminate();
   inFlightEstimate = null; pendingEstimate = null;
   inFlightBuildIdentifier = null;
@@ -883,7 +928,7 @@ function onWorkerMessage(e: MessageEvent<Res>) {
     return;
   }
   if (r.type === "error") {
-    if (r.of === "export" && (r.id !== exportId || r.buildId !== buildId || !built || buildPending) && !r.fatal) {
+    if (r.of === "export" && (r.id !== activeExport?.id || r.buildId !== activeExport.buildId || r.buildId !== buildId || !built || buildPending) && !r.fatal) {
       console.warn(`superseded export #${r.id} failed: ${r.message}`); return;
     }
     if (r.of === "estimate") {
@@ -892,6 +937,7 @@ function onWorkerMessage(e: MessageEvent<Res>) {
       if (r.id !== estimateIdentifier && !r.fatal) return;
     }
     if (r.fatal) { restartWorker(r); return; }
+    if (r.of === "export") activeExport = null;
     // A superseded build's error is about numbers no longer on screen: it would overwrite
     // "Building parts…" or the build that replaced it with news about neither.
     if ((r.of === "build" || r.of === "build-mixed" || r.of === "build-rows") && r.id !== buildId) { console.warn(`superseded build #${r.id} failed: ${r.message}`); return; }
@@ -906,20 +952,27 @@ function onWorkerMessage(e: MessageEvent<Res>) {
     // A second download click supersedes the first, and the worker is serial: the first
     // still finishes and arrives here. Dropping it silently means the user asked for a
     // 3MF, waited, and never got one or a word about it.
-    if (r.id === exportId && r.buildId === buildId && built && !buildPending) { download(r.name, r.bytes); setStatus("Download ready."); }
+    if (r.id === activeExport?.id && r.buildId === activeExport.buildId && r.buildId === buildId && built && !buildPending) {
+      const ownsStatus = activeExport.statusRevision === statusRevision;
+      activeExport = null;
+      downloadNotice.hidden = true;
+      download(r.name, r.bytes);
+      if (ownsStatus) setStatus("Download ready.");
+    }
     else {
       console.info(`dropped a superseded ${r.name} export (#${r.id}, now on #${exportId})`);
     }
     return;
   }
   if (r.id !== buildId || !chosen) return; // a newer build is already on its way
-  setBuildPending(false);
   built = { parts: r.parts, plan: r.plan, nplates: r.nplates, layout: chosen };
+  setBuildPending(false);
   viewer.reset();
   refreshEstimates(r.estimateKey);
   renderTabs(); renderResults();
   showTab("assembly");
-  setStatus(`${built.layout.cans} cans · ${r.nplates} plates · ~${(totalGrams(r.parts) / 1000).toFixed(2)} kg · built in ${(r.ms / 1000).toFixed(1)} s`);
+  if (buildStatusRevision === statusRevision)
+    setStatus(`${built.layout.cans} cans · ${r.nplates} plates · ~${(totalGrams(r.parts) / 1000).toFixed(2)} kg · built in ${(r.ms / 1000).toFixed(1)} s`);
 }
 
 // The worker script failing to load or parse. Nothing will ever be built, so every later
@@ -1036,10 +1089,16 @@ const totalGrams = (parts: PartOut[]) => parts.reduce((sum, part) => sum + partG
 function renderResults() {
   const { parts, plan, nplates, layout } = built!;
   const printActions = $("printActions");
+  const printSection = $("printSection");
+  const printScrollTop = printSection.scrollTop, printScrollLeft = printSection.scrollLeft;
+  const documentScrollTop = window.scrollY, documentScrollLeft = window.scrollX;
   const focusedAction = printActions.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
   const estimateWasOpen = $<HTMLDetailsElement>("estimateDetails")?.open ?? false;
   const stackDetailsWereOpen = $<HTMLDetailsElement>("stackDetails")?.open ?? false;
   const dimensionsWereOpen = $<HTMLDetailsElement>("dimensionDetails")?.open ?? false;
+  const quantitiesWereOpen = $<HTMLDetailsElement>("quantityDetails")?.open ?? false;
+  const focusedDetail = document.activeElement?.matches("#summary details[id] > summary")
+    ? document.activeElement.parentElement!.id : null;
   // Retain the actual action nodes and their export listeners across result refreshes.
   printActions.remove();
   const g = (n: number) => `${n.toFixed(0)} g`;
@@ -1070,7 +1129,14 @@ function renderResults() {
   for (const term of [...primary.querySelectorAll("dt")]) if (!primaryTerms.has(term.textContent!)) {
     const description = term.nextElementSibling!; supporting.append(term, description);
   }
-  primary.after(printActions);
+  const consequences = document.createElement("div"); consequences.className = "result-consequences";
+  for (const warning of [...summary.querySelectorAll<HTMLElement>(":scope > .warn")]) consequences.append(warning);
+  for (const term of [...supporting.querySelectorAll("dt")]) if (term.textContent === "Load from") {
+    const loading = document.createElement("dl"); loading.className = "hint";
+    loading.append(term, term.nextElementSibling!);
+    consequences.append(loading);
+  }
+  primary.after(consequences, printActions);
   const settingsReminder = document.createElement("p"); settingsReminder.className = "hint print-settings-reminder";
   settingsReminder.textContent = profile ? `Print settings: ${profile.name}` : "Using reference material assumptions. Choose print settings in Setup before downloading.";
   printActions.append(settingsReminder);
@@ -1092,7 +1158,26 @@ function renderResults() {
     const detail = document.createElement("details"); detail.id = "stackDetails"; detail.className = "result-details"; detail.open = stackDetailsWereOpen;
     const heading = document.createElement("summary"); heading.textContent = "Details for each stack"; detail.append(heading, ...stackSections); estimate.after(detail);
   }
-  const pl = $("plates"); pl.innerHTML = "<h2>Print plates</h2>";
+  const quantities = document.createElement("details"); quantities.id = "quantityDetails";
+  quantities.className = "result-details"; quantities.open = quantitiesWereOpen;
+  const quantityHeading = document.createElement("summary"); quantityHeading.textContent = "STL files and print copies";
+  const quantityHint = document.createElement("p"); quantityHint.textContent = "STL ZIP contains one model per file. Set these copy counts in your slicer to print the complete organizer.";
+  const quantityTable = document.createElement("table"); quantityTable.className = "part-quantities";
+  const quantityHeader = document.createElement("thead");
+  quantityHeader.innerHTML = "<tr><th scope=\"col\">File</th><th scope=\"col\">Print copies</th></tr>";
+  const quantityBody = document.createElement("tbody");
+  for (const part of parts) {
+    const row = document.createElement("tr");
+    const file = document.createElement("th"); file.scope = "row"; file.textContent = `${part.name}.stl`;
+    const copies = document.createElement("td"); copies.textContent = String(part.qty);
+    row.append(file, copies); quantityBody.append(row);
+  }
+  quantityTable.append(quantityHeader, quantityBody); quantities.append(quantityHeading, quantityHint, quantityTable);
+  printActions.after(quantities);
+  const pl = $("plates");
+  const selectedPlate = pl.querySelector<HTMLElement>('.plate[aria-pressed="true"]')?.dataset.key;
+  const focusedPlate = pl.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.key : undefined;
+  pl.innerHTML = "<h2>Print plates</h2>";
   const byPlate = new Map<number, PackedPlacement[]>();
   for (const p of plan.placements) { if (!byPlate.has(p.plate)) byPlate.set(p.plate, []); byPlate.get(p.plate)!.push(p); }
   const gramsOf = (part: string) => { const p = parts.find((p) => p.name === part); return p ? partGrams(p) : 0; };
@@ -1100,12 +1185,22 @@ function renderResults() {
     const b = document.createElement("button"); b.type = "button"; b.className = "plate"; b.setAttribute("data-key", `plate:${n}`);
     const summary = plateSummary(items.map((item) => ({ ...item, part: partLabel(item.part) })));
     b.innerHTML = `<span class="n">${n + 1}</span><span>${summary}</span><span class="g">${g(items.reduce((a, i) => a + gramsOf(i.part), 0))}</span>`;
-    b.addEventListener("click", () => showTab(`plate:${n}`));
+    b.setAttribute("aria-pressed", String(selectedPlate === `plate:${n}`));
+    b.addEventListener("click", event => {
+      showTab(`plate:${n}`);
+      if (event.detail > 0 && matchMedia("(max-width: 760px)").matches) $("previewHeading").scrollIntoView({ block: "start" });
+    });
     pl.appendChild(b);
   }
   $("results").hidden = false;
   $("printRecovery").hidden = true;
   focusedAction?.focus({ preventScroll: true });
+  if (focusedDetail) summary.querySelector<HTMLElement>(`#${CSS.escape(focusedDetail)} > summary`)?.focus({ preventScroll: true });
+  if (focusedPlate) pl.querySelector<HTMLButtonElement>(`[data-key="${CSS.escape(focusedPlate)}"]`)?.focus({ preventScroll: true });
+  // Removing open disclosures can temporarily clamp either scroll container.
+  // Restore the user's current position only after every result node is back.
+  printSection.scrollTop = printScrollTop; printSection.scrollLeft = printScrollLeft;
+  window.scrollTo(documentScrollLeft, documentScrollTop);
 }
 
 function renderMixedSummary(layout: MixedLayout, parts: PartOut[], plates: number) {
@@ -1253,19 +1348,61 @@ function download(name: string, bytes: Uint8Array) {
   const a = document.createElement("a"); a.href = url; a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
-$("dl3mf").addEventListener("click", () => { if (!built || buildPending) return; setStatus("Packing 3MF…", true); worker.postMessage({ type: "export", id: ++exportId, buildId, format: "3mf", profile: profile?.config } satisfies Req); });
-$("dlstl").addEventListener("click", () => { if (!built || buildPending) return; setStatus("Packing STL zip…", true); worker.postMessage({ type: "export", id: ++exportId, buildId, format: "stl" } satisfies Req); });
+const downloadNotice = document.createElement("div");
+downloadNotice.className = "hint";
+downloadNotice.id = "downloadNotice";
+downloadNotice.setAttribute("role", "status");
+downloadNotice.hidden = true;
+$("printActions").append(downloadNotice);
+const printTargetNotice = document.createElement("div");
+printTargetNotice.className = "hint";
+printTargetNotice.id = "printTargetNotice";
+printTargetNotice.setAttribute("role", "status");
+printTargetNotice.hidden = true;
+$("printActions").append(printTargetNotice);
+/** Retire only the requested file; later responses must not replace newer feedback. */
+function retireExport(cause: string, settingsOnly = false) {
+  if (settingsOnly && activeExport?.format === "stl") return;
+  exportId++;
+  const retired = activeExport;
+  activeExport = null;
+  if (!retired) return;
+  const message = `Download cancelled because ${cause}. Download again when ready.`;
+  downloadNotice.textContent = message;
+  downloadNotice.hidden = false;
+  if (retired.statusRevision === statusRevision) setStatus(message);
+}
+
+function exportFile(format: "3mf" | "stl") {
+  if (!built || buildPending || hashPicks) return;
+  const replaced = activeExport !== null;
+  retireExport("a newer download was requested");
+  downloadNotice.hidden = true;
+  setStatus(`Packing ${format === "3mf" ? "3MF" : "STL zip"}…${replaced ? " Earlier download cancelled." : ""}`, true);
+  activeExport = { id: ++exportId, buildId, format, statusRevision };
+  worker.postMessage({ type: "export", id: activeExport.id, buildId, format, ...(format === "3mf" ? { profile: profile?.config } : {}) } satisfies Req);
+}
+$("dl3mf").addEventListener("click", () => exportFile("3mf"));
+$("dlstl").addEventListener("click", () => exportFile("stl"));
 
 // ------------------------------------------------------------- slicer profile
 // Kept out of the hash on purpose: it is tens of KB, and the hash is the shareable part.
 let profile: StoredProfile | null = null;
 let profileNote = "";
+let profileIntent = 0;
+let shownProfileConfig: Uint8Array | null = null;
+let customProfileSettings: boolean | null = false; // null until the catalogue can identify exact named settings
+let customShareMessage = "";
 /** The loaded printer's keep-out area, which the packer has to leave clear. */
 let keepOut: [number, number, number, number][] = [];
 
 // textContent, not innerHTML: the file name is whatever the user named the file.
 function showProfile() {
-  exportId++; // profile bytes already captured by an older export are obsolete too
+  const nextConfig = profile?.config ?? null;
+  if (shownProfileConfig !== nextConfig && (!shownProfileConfig || !nextConfig
+    || shownProfileConfig.length !== nextConfig.length || shownProfileConfig.some((byte, index) => byte !== nextConfig[index])))
+    retireExport("print settings changed", true);
+  shownProfileConfig = nextConfig;
   // The plates are packed round the printer's keep-out, so a new one repacks them. A
   // profile that cannot say where it is packs as if there were none, and says why.
   let next: typeof keepOut = [], picks: Picks | null = null, note = "";
@@ -1279,33 +1416,59 @@ function showProfile() {
   }
   const changed = JSON.stringify(next) !== JSON.stringify(keepOut);
   keepOut = next;
-  if (changed) refit(chosenIndex); // seam counts and layout validity depend on the exclusion too
+  if (changed && chosen) refit(chosenIndex); // startup waits for incoming URL fields before its first fit
   $("profileNow").textContent = profile
     ? `Using settings from ${profile.name}.${note}${profileNote}`
     // Bambu Studio 2.8 calls a project with no settings "invalid config" and pops a
     // dialog, but still loads every plate and part. Say so, or the dialog reads as failure.
     : `No print settings loaded. Bambu Studio will warn about an invalid config and fall back to the slicer's own defaults; plates and parts still load.${profileNote}`;
-  $("profileClear").hidden = !profile;
+  customProfileSettings = profile ? (index ? true : null) : false;
+  if (profile && index && picks) {
+    try {
+      const stockConfig = composeProfile(index, picks);
+      customProfileSettings = stockConfig.length !== profile.config.length || stockConfig.some((byte, index) => byte !== profile!.config[index]);
+    } catch (error) { console.warn("the imported settings cannot be reproduced by named presets", error); }
+  }
+  customShareMessage = picks
+    ? "Imported custom settings are not included; the recipient gets named preset defaults."
+    : "Imported custom settings and unrecognized printer presets are not included; the recipient uses their own saved settings.";
+  if (customProfileSettings === true)
+    $("profileNow").textContent += picks
+      ? " Shared links include the design and named preset choices, but omit imported custom settings."
+      : " Shared links include the design but no named printer presets for these settings; imported custom settings are omitted, so recipients use their own saved settings.";
+  else if (customProfileSettings === null)
+    $("profileNow").textContent += catalogueFailure
+      ? " Shared links include the design; named printer choices are unavailable, and loaded 3MF bytes are not included."
+      : " Shared links include the design. Printer choices can be checked once the printer list loads; loaded 3MF bytes are not included.";
+  if (catalogueFailure)
+    $("profileNow").textContent += ` Couldn't load the printer list, so only a 3MF can supply print settings: ${catalogueFailure}`;
+  $("profileClear").hidden = !profile && !hashPicks;
   if (index) showPicks(picks);
   refreshEstimates();
+  setBuildPending(buildPending);
   if (built && !buildPending) renderResults();
 }
-$("profileClear").addEventListener("click", () => { profile = null; profileNote = ""; clearStoredProfile(); showProfile(); });
+$("profileClear").addEventListener("click", () => { profileIntent++; hashPicks = null; profile = null; profileNote = ""; clearStoredProfile(); showProfile(); syncHash(); });
 
 /** State and label move together, so the two can never disagree. */
 function adoptProfile(loaded: StoredProfile, persist = true) {
   profile = loaded;
   profileNote = "";
+  const previousStatusRevision = statusRevision;
   showProfile();
   if (!persist) return; // applied from a link: this session only, the stored profile stands
   const failure = saveStoredProfile(loaded);
   const message = failure
     ? `Using ${loaded.name} for this session; couldn't save it for next time: ${failure}`
     : `Print settings loaded from ${loaded.name}.`;
+  if (failure) {
+    profileNote = ` ${message}`;
+    $("profileNow").textContent += profileNote;
+    console.warn(`Could not save print settings from ${loaded.name}: ${failure}`);
+  }
   // A profile can change during an invalid design, build or worker failure.
   // Keep that actionable status; the profile line already confirms adoption.
-  if (chosen && !buildPending && !workerDead) setStatus(message);
-  else if (failure) $("profileNow").textContent += ` ${message}`;
+  if (chosen && !buildPending && !workerDead && !activeExport && previousStatusRevision === statusRevision) setStatus(message);
 }
 
 function loadProfile() {
@@ -1317,10 +1480,30 @@ function loadProfile() {
   showProfile();
 }
 
+/** Keep the active saved target truthful while incoming catalogue picks are unresolved. */
+function restoreProfileBed() {
+  const incoming = new URLSearchParams(location.hash.slice(1));
+  if (!profile || ["bedX", "bedY", "bedZ"].some(name => incoming.has(name))) return false;
+  try {
+    const bed = bedFromConfig(profile.config);
+    let changed = false;
+    ["bedX", "bedY", "bedZ"].forEach((name, axis) => {
+      const input = form.elements.namedItem(name) as HTMLInputElement;
+      if (Number(input.value) !== bed[axis]) changed = true;
+      input.value = String(bed[axis]);
+    });
+    return changed;
+  } catch (error) {
+    console.warn("the saved profile gives no bed size; keeping the current build volume", error);
+    return false;
+  }
+}
+
 // ------------------------------------------------------------- built-in print settings
 // Printer → nozzle → process → filament, out of Bambu Studio's own preset catalogue.
 // The lower selects only ever list what fits the chosen machine.
 let index: ProfileIndex | null = null;
+let catalogueFailure: string | null = null;
 let hashPicks: Picks | null = null; // print settings a shared link carried, waiting for the index
 const pick = {
   printer: $<HTMLSelectElement>("pickPrinter"), nozzle: $<HTMLSelectElement>("pickNozzle"),
@@ -1347,6 +1530,7 @@ function fillSelect(select: HTMLSelectElement, options: { value: string; label: 
 function showPicks(picks: Picks | null) {
   const machine = picks && index!.machines.find((m) => m.name === picks.machine);
   fillSelect(pick.printer, [{ value: "", label: "Pick a printer…" }, ...printersOf(index!).map((p) => ({ value: p, label: p }))], machine?.printer ?? "");
+  pick.printer.options[0].disabled = !!machine;
   // No Bambu recipe for a 0.2 nozzle, and at 20 mm/s it would run for months.
   pick.translucent.disabled = !machine || machine.nozzle === "0.2";
   pick.translucent.checked = !pick.translucent.disabled && !!picks?.translucent;
@@ -1359,6 +1543,7 @@ function showPicks(picks: Picks | null) {
 }
 
 function applyPicks(picks: Picks, persist = true) {
+  if (persist) { profileIntent++; hashPicks = null; }
   const machine = index!.machines.find((candidate) => candidate.name === picks.machine);
   const turnedOffTranslucent = !!picks.translucent && machine?.nozzle === "0.2";
   const acceptedPicks = turnedOffTranslucent ? { ...picks, translucent: false } : { ...picks };
@@ -1366,12 +1551,14 @@ function applyPicks(picks: Picks, persist = true) {
   adoptProfile({ name: describePicks(index!, acceptedPicks), config }, persist);
   hashPicks = null;
   if (turnedOffTranslucent) {
-    profileNote = " Translucent mode was turned off because it is unavailable for a 0.2 mm nozzle.";
+    profileNote += " Translucent mode was turned off because it is unavailable for a 0.2 mm nozzle.";
     showProfile();
   }
   // The printer picked is the bed the parts must fit, so the form follows.
   followBed(bedFromConfig(config));
+  setBuildPending(buildPending);
   if (built && !buildPending) renderResults();
+  if (persist) syncHash();
 }
 
 /** Put a profile's bed in the form, refit if it moved, and put it in the link. refit(chosenIndex),
@@ -1407,7 +1594,9 @@ function applyHashProfile() {
     hashPicks = null;
     const rejectedSettingsMessage = `That link's print settings are unavailable or incompatible, so your own are in use: ${reason(err)}`;
     profileNote = ` ${rejectedSettingsMessage}`;
+    const restoredBed = restoreProfileBed();
     showProfile();
+    if (restoredBed) refit(chosenIndex);
     setStatus(rejectedSettingsMessage);
     queueHash();
   }
@@ -1430,31 +1619,37 @@ fetch(INDEX_URL)
     // On the print-settings label, not the status line: the first build lands ~250 ms
     // later and would wipe it before anyone read it.
     console.error(err);
-    $("profileNow").textContent += ` Couldn't load the printer list, so only a 3MF can supply print settings: ${reason(err)}`;
+    catalogueFailure = reason(err);
+    showProfile();
   });
 
 $<HTMLInputElement>("profileIn").addEventListener("change", async (e) => {
   const input = e.target as HTMLInputElement;
   const file = input.files?.[0];
   if (!file) return;
+  const intent = ++profileIntent;
+  input.value = "";
   let loaded: StoredProfile;
   try {
     loaded = { name: file.name, config: extractProfile(new Uint8Array(await file.arrayBuffer())) };
     parseConfig(loaded.config); // before it is stored: a profile nothing can read is refused here
   } catch (err) {
+    if (intent !== profileIntent) { console.warn(`superseded profile import ${file.name} failed`, err); return; }
     // A bad drop keeps whatever profile was already working.
     fail(`Couldn't read that 3MF: ${reason(err)}`, err);
-    input.value = "";
     return;
   }
+  if (intent !== profileIntent) { console.info(`ignored superseded profile import ${file.name}`); return; }
+  hashPicks = null;
+  setBuildPending(buildPending);
   adoptProfile(loaded);
-  input.value = "";
   // The project is the printer the parts go to, so its bed is the one they must fit. A
   // project that does not say keeps the bed typed in, and the profile line says so.
   try { followBed(bedFromConfig(loaded.config)); } catch (err) {
     console.warn("the imported profile gives no bed size", err);
     $("profileNow").textContent += ` It gives no bed size (${reason(err)}), so the bed below stays as typed.`;
   }
+  syncHash();
 });
 
 loadProfile();
@@ -1524,6 +1719,7 @@ function syncHash() {
   return true;
 }
 function loadHash() {
+  standardArrangement = undefined;
   hashPicks = null;
   incomingDesignError = null;
   incomingFlagErrors.clear();
@@ -1599,12 +1795,14 @@ function loadHash() {
 /** Fragment navigation is a new shared design, just as opening it in a fresh tab is. */
 function loadHashNavigation() {
   if (location.hash === appliedHash) return;
-  exportId++;
+  profileIntent++;
+  retireExport("a shared design was opened");
   clearTimeout(hashTimer);
   appliedHash = location.hash;
   form.reset();
   const layout = loadHash();
   profile = loadStoredProfile();
+  restoreProfileBed();
   profileNote = "";
   showProfile();
   refit(layout);
@@ -1619,7 +1817,7 @@ $("share").addEventListener("click", async () => {
   if (!syncHash()) { setStatus("Fix the design inputs before sharing this organizer."); return; }
   try {
     await navigator.clipboard.writeText(location.href);
-    setStatus("Link copied.");
+    setStatus(customProfileSettings === true ? `Link copied. ${customShareMessage}` : "Link copied.");
   } catch (err) {
     fail(`Couldn't copy the link: ${reason(err)}`, err);
   }
@@ -1632,7 +1830,9 @@ $("share").addEventListener("click", async () => {
 // holding different numbers than the link that opened it. Rewrite the hash from the form:
 // sender and recipient then see the same design, and Share copies what is on screen.
 const arrivedWithHash = location.hash.length > 0;
-refit(loadHash());
+const requestedLayout = loadHash();
+restoreProfileBed();
+refit(requestedLayout);
 syncJoins();
 updateControlSummaries();
 if (arrivedWithHash) syncHash();

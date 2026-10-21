@@ -1,6 +1,6 @@
 // Fresh real-wall fit samples. Usage: bun prototypes/export-mixed-wall-spline.ts [fresh-directory]
 import { mkdir } from "node:fs/promises";
-import { resolve, join } from "node:path";
+import { dirname, resolve, join } from "node:path";
 import { createHash } from "node:crypto";
 import { DEFAULTS, buildLanePlates, solve, K, type Options } from "../src/geometry";
 import { buildMixedSpline, mixedConnectionHeight } from "../src/features/mixed-connection";
@@ -10,6 +10,7 @@ import { composeProfile, defaultPicks, filamentsFor, keepOutFromConfig, type Pro
 import { geo, overhangArea } from "../test/geo";
 
 const output = resolve(process.argv[2] ?? `.slice/mixed-wall-spline-${Date.now()}`);
+await mkdir(dirname(output), { recursive: true });
 await mkdir(output);
 const machine = "Bambu Lab P2S 0.4 nozzle";
 const catalogue: ProfileIndex = await Bun.file("profiles/index.json").json();

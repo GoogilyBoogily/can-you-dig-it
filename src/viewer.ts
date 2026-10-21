@@ -26,6 +26,7 @@ export class Viewer {
   private theta = 2.45; private phi = 1.05; private dist = 600;
   private target = new THREE.Vector3();
   private geoms = new Map<string, THREE.BufferGeometry>();
+  private pendingFrame: number | null = null;
 
   constructor(private el: HTMLElement) {
     this.cam = new THREE.PerspectiveCamera(38, 1, 1, 8000);
@@ -34,11 +35,15 @@ export class Viewer {
     const canvas = this.ren.domElement;
     canvas.tabIndex = 0;
     canvas.setAttribute("aria-label", "3D organizer preview");
-    const help = document.createElement("p");
+    const help = document.createElement("details");
     help.className = "camera-help";
     help.id = `${el.id}-camera-help`;
-    help.textContent = "Drag to orbit; Shift-drag or right-drag to pan; scroll to zoom. With the preview focused, use arrow keys to orbit, Shift + arrows to pan, + / − to zoom, and Home to reset.";
-    canvas.setAttribute("aria-describedby", help.id);
+    const helpHeading = document.createElement("summary"); helpHeading.id = `${help.id}-summary`; helpHeading.textContent = "Drag to orbit · scroll to zoom · more controls";
+    const instructions = document.createElement("p"); instructions.id = `${help.id}-instructions`; instructions.className = "visually-hidden";
+    instructions.textContent = "Shift-drag or right-drag to pan. With the preview focused, use arrow keys to orbit, Shift + arrows to pan, + / − to zoom, and Home to reset.";
+    const expandedInstructions = document.createElement("p"); expandedInstructions.textContent = instructions.textContent;
+    help.append(helpHeading, expandedInstructions);
+    canvas.setAttribute("aria-describedby", `${helpHeading.id} ${instructions.id}`);
     const controls = document.createElement("div");
     controls.className = "camera-controls";
     controls.setAttribute("role", "group");
@@ -59,7 +64,7 @@ export class Viewer {
       button.addEventListener("click", () => { this.dist *= factor; this.place(); });
       controls.appendChild(button);
     }
-    el.append(canvas, controls, help);
+    el.append(canvas, controls, help, instructions);
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x5a6470, 0.95));
     const dl = new THREE.DirectionalLight(0xffffff, 0.8); dl.position.set(-1, 1.2, 2); this.scene.add(dl);
     const dl2 = new THREE.DirectionalLight(0xffffff, 0.25); dl2.position.set(1, -1, 0.5); this.scene.add(dl2);
@@ -67,20 +72,31 @@ export class Viewer {
     this.bindInput();
     new ResizeObserver(() => this.resize()).observe(el);
     this.resize();
-    const loop = () => { requestAnimationFrame(loop); this.ren.render(this.scene, this.cam); };
-    loop();
+    canvas.addEventListener("webglcontextrestored", () => this.requestRender());
+  }
+
+  private requestRender() {
+    if (this.pendingFrame !== null) return;
+    this.pendingFrame = requestAnimationFrame(() => {
+      this.pendingFrame = null;
+      this.ren.render(this.scene, this.cam);
+    });
   }
 
   private resize() {
     const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1;
     this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.ren.setSize(w, h, false);
     this.ren.domElement.style.width = "100%"; this.ren.domElement.style.height = "100%";
+    if (this.pendingFrame !== null) cancelAnimationFrame(this.pendingFrame);
+    this.pendingFrame = null;
+    this.ren.render(this.scene, this.cam);
   }
 
   private place() {
     const { theta, phi, dist, target } = this;
     this.cam.position.set(target.x + dist * Math.sin(phi) * Math.cos(theta), target.y + dist * Math.sin(phi) * Math.sin(theta), target.z + dist * Math.cos(phi));
     this.cam.up.set(0, 0, 1); this.cam.lookAt(target);
+    this.requestRender();
   }
 
   private setCameraView(view: "reset" | "front" | "side") {
@@ -165,6 +181,7 @@ export class Viewer {
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material!]) material?.dispose();
     });
     this.group = new THREE.Group(); this.scene.add(this.group);
+    this.requestRender();
   }
 
   private frame(pad = 1.15) {
@@ -196,12 +213,12 @@ export class Viewer {
 
   /** Cans in the assembly view. They sit inside the lanes, so framing on the visible
    *  objects alone still covers them and the camera does not jump when they come on. */
-  showCans(on: boolean) { this.cans.visible = on; }
+  showCans(on: boolean) { this.cans.visible = on; this.requestRender(); }
 
-  showGrid(on: boolean) { this.gridOn = on; this.grid.visible = on; }
+  showGrid(on: boolean) { this.gridOn = on; this.grid.visible = on; this.requestRender(); }
 
   /** The printer bed, centred under the model, so the footprint reads against the plate. */
-  showBed(on: boolean) { this.bedOn = on; this.bed.visible = on; }
+  showBed(on: boolean) { this.bedOn = on; this.bed.visible = on; this.requestRender(); }
 
   /** Pull the assembly apart along each joint: 0 is assembled, 1 is fully open. */
   explode(t: number) {
@@ -218,6 +235,7 @@ export class Viewer {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingBox(); mesh.computeBoundingSphere();
     }
+    this.requestRender();
   }
 
   showPart(p: PartOut, bed: [number, number, number]) {

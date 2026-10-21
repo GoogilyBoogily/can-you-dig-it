@@ -129,6 +129,7 @@ test("mouse dragging stacks preserves settings, shared order and focus, and Esca
     expect(JSON.parse(new URLSearchParams(new URL(shared).hash.slice(1)).get("stacks")!)).toEqual([reorderStacks[1], reorderStacks[2], reorderStacks[0]]);
     await page.goto(shared); await ready(page);
     expect(await enteredStacks(page)).toEqual([reorderStacks[1], reorderStacks[2], reorderStacks[0]]);
+    await row(page, 2).locator("[data-stack-handle]").evaluate(element => element.scrollIntoView({ block: "nearest" }));
     const bottomHandle = await row(page, 2).locator("[data-stack-handle]").boundingBox();
     const first = await row(page, 0).boundingBox();
     if (!bottomHandle || !first) throw new Error("Stack cancel targets are missing");

@@ -7,7 +7,7 @@ test("the one-can minimum reserves joint space throughout the allowed fit range"
   // The 1.6 mm pin thickness sets the floor even at the widest allowed clearance.
   expect(minimumLaneLength({ ...options, fit: -0.2 })).toBeCloseTo(112.6, 8);
   expect(minimumLaneLength({ ...options, fit: 0.3 })).toBeCloseTo(112.6, 8);
-  expect(minimumLaneLength({ ...options, cascade: true })).toBe(154);
+  expect(minimumLaneLength({ ...options, cascade: true })).toBe(159);
   expect(minimumLaneLength({ ...options, canD: 200 })).toBe(220.5);
 });
 
@@ -25,7 +25,8 @@ test("shortening the minimum loses a can or the ligament between opposing pins",
         expect(check(atMinimum, derived).filter(message => message.startsWith("FAIL"))).toEqual([]);
         const shorter = { ...options, length: length - 0.001 };
         const shorterDerived = solve(shorter);
-        expect(shorterDerived.n < 1 || check(shorter, shorterDerived).some(message => message.includes("opposing tier pins"))).toBe(true);
+        expect(shorterDerived.n < 1 || check(shorter, shorterDerived).some(message => message.includes("opposing tier pins")
+          || message.includes("wall ears overlap retaining-pin receivers or their protected roots"))).toBe(true);
       }
     }
   }

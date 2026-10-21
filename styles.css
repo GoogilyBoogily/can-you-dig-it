@@ -10,7 +10,7 @@
   --can: light-dark(#c8372d, #f08072);
   --primary: light-dark(#c8372d, #b9362c);
   --can-dark: light-dark(#a32b23, #9e2c24);
-  --warn: light-dark(#9a6a12, #efbd68);
+  --warn: light-dark(#875b0b, #efbd68);
   font-family: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
   font-size: 15px;
   line-height: 1.45;
@@ -126,10 +126,11 @@ output { font-weight: 700; min-width: 3.5ch; }
 .summary dl { display: grid; grid-template-columns: minmax(65px, auto) minmax(0, 1fr); gap: 4px 12px; margin: 0 0 16px; font-size: 14px; }
 .summary dt { color: var(--ink-2); } .summary dd { margin: 0; font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
 .plates h2, .summary h2 { font-size: 15px; margin: 0 0 8px; }
-.plate { width: 100%; font: inherit; color: inherit; background: none; border: 0; text-align: left; display: grid; grid-template-columns: 5.5ch 1fr auto; gap: 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--rule); font-size: 13.5px; cursor: pointer; }
+.plate { width: 100%; font: inherit; color: inherit; background: none; border: 0; text-align: left; display: grid; grid-template-columns: 5.5ch 1fr auto; gap: 10px; align-items: baseline; padding: 6px 0 6px 8px; border-top: 1px solid var(--rule); font-size: 13.5px; cursor: pointer; }
 .plate:last-child { border-bottom: 1px solid var(--rule); }
 .plate .n { font-weight: 700; } .plate .g { color: var(--ink-2); }
-.plate[aria-pressed=true] .n { color: var(--can); }
+.plate[aria-pressed=true] .n { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.plate[aria-pressed=true] { box-shadow: inset 3px 0 var(--ink); }
 .warn { color: var(--warn); font-size: 13px; margin: 8px 0 0; }
 
 .actions { margin-top: 18px; display: grid; gap: 8px; }
@@ -166,7 +167,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 /* Task destinations remain part of one document; navigation never owns the design hash. */
 .task-navigation { display: flex; gap: 8px; padding: 8px 20px; border-bottom: 1px solid var(--rule); background: var(--paper-2); z-index: 5; }
 .task-navigation button, #printRecovery button, .assembly-parts button, .camera-controls button { font: inherit; color: var(--ink); border: 1px solid var(--rule); border-radius: 5px; background: var(--paper-2); padding: 7px 12px; min-height: 38px; cursor: pointer; }
-.task-navigation .skip-preview { margin-left: auto; font-size: 12px; }
+.task-navigation .skip-preview { position: absolute; left: -10000px; margin-left: auto; font-size: 12px; }
+.task-navigation .skip-preview:focus-visible { position: static; }
 #setupHeading, #printHeading, #optionsLegend { margin: 0 0 14px; font-size: 18px; }
 #previewHeading { font-size: 18px; margin: 0; padding: 12px 16px 4px; }
 #setupHeading, #previewHeading, #printHeading { scroll-margin-top: 64px; }
@@ -204,7 +206,11 @@ button:disabled { opacity: 0.5; cursor: default; }
 .assembly-parts button { font-size: 12px; }
 .camera-controls { position: absolute; z-index: 2; top: 8px; right: 8px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: calc(100% - 16px); }
 .camera-controls button { min-width: 38px; min-height: 38px; padding: 6px 9px; font-size: 12px; box-shadow: 0 1px 3px #0002; }
-.camera-help { position: absolute; bottom: 6px; left: 10px; right: 10px; margin: 0; padding: 3px 6px; border-radius: 4px; color: var(--ink-2); background: var(--paper-2); font-size: 11px; pointer-events: none; }
+.camera-help { position: absolute; bottom: 6px; left: 10px; right: 10px; margin: 0; padding: 3px 6px; border-radius: 4px; color: var(--ink-2); background: var(--paper-2); font-size: 11px; z-index: 2; }
+.camera-help summary { cursor: pointer; }
+.camera-help p { margin: 6px 0 2px; }
+.result-consequences:empty { display: none; }
+.result-consequences { margin-bottom: 12px; }
 .viewer-message { max-height: calc(100% - 120px); overflow: auto; padding: 12px; font-size: 14px; }
 .pattern-sample { height: 38px; border: 1px solid var(--rule); border-radius: 4px; background-color: var(--paper-2); color: var(--lattice); }
 .pattern-sample[data-pattern="hex"] { background-image: repeating-linear-gradient(60deg, transparent 0 12px, var(--lattice) 12px 13px, transparent 13px 25px), repeating-linear-gradient(-60deg, transparent 0 12px, var(--lattice) 12px 13px, transparent 13px 25px); }
@@ -215,8 +221,6 @@ button:disabled { opacity: 0.5; cursor: default; }
 @media (max-width: 760px) {
   .task-navigation { position: sticky; top: 0; padding: 8px 12px; }
   .task-navigation button { flex: 1; padding: 7px 8px; min-height: 44px; }
-  .task-navigation .skip-preview { position: absolute; left: -10000px; }
-  .task-navigation .skip-preview:focus { position: static; }
   .print-section { max-height: none; border-left: 0; overflow: visible; }
   .stage { display: grid; grid-template-rows: auto 360px auto; }
   .viewer { min-height: 200px; }
@@ -257,3 +261,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 .custom-row-result { padding-top: 10px; border-top: 1px solid var(--rule); }
 .custom-row-result h3, .custom-row-result h4 { margin: 6px 0; }
 .custom-row-result ul { padding-left: 18px; }
+
+.part-quantities { border-collapse: collapse; width: 100%; font-size: 12px; }
+.part-quantities th, .part-quantities td { padding: 5px 6px; border-bottom: 1px solid var(--rule); text-align: left; }
+.part-quantities tbody th { font-weight: 400; overflow-wrap: anywhere; }
+.part-quantities td { text-align: right; }

@@ -17,6 +17,7 @@ import { checkCompleteTransfer } from './grid-row-transfer-verification';
 import { geo } from '../test/geo';
 
 const directory = Bun.argv[2] ?? `.slice/grid-row-transfer-complete-${Date.now()}`;
+await mkdir(dirname(directory), { recursive: true });
 await mkdir(directory);
 const sourcePaths = ['prototypes/grid-row-transfer-complete.ts',
   'prototypes/grid-row-transfer-verification.ts', 'prototypes/qualify-grid-row-transfer.ts',

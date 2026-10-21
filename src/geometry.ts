@@ -5,6 +5,7 @@ import { estimateVolume } from "./estimate";
 import type { CrossSection as CS, Manifold as M } from "manifold-3d";
 import { clearanceOf, coverThicknessOf, earNotchH, tSlotJoint, gangJoint, lipSnap, lipPocket, crossLap, pinJoint, placeSide, earJoint, tabBox, snapTop, pinSnap, tabSnap } from "./features/joints";
 import { buildSeamKey, seamKeySocket, seamKeyFrameHalfWidth, wallSeamHeights, coverSeamPositions, endWallSnap, endWallTabPositions } from "./features/joints";
+import { sharedWallSnapTop } from "./features/shared-wall";
 import { lay, platePose, riserPose } from "./features/pose";
 import { cellsOf, ligFor, autoR, rowsRadius, ROWS } from "./features/lattice";
 import { recessDepth, roundTop } from "./features/pocket";
@@ -99,7 +100,7 @@ export function solve(o: Options, minimumWallHeight = 0, requestedSeams?: readon
   const wallPlateY = Math.max(H, Hb) + snapTop(o);
   const deckPlateY = grid ? foot[3] - foot[1] : OW + (gangs(o) ? widestTongues(o) * gangReach(o) : 0);
   const plateY = Math.max(deckPlateY, wallPlateY);
-  const sectionPlan = planSections(o, L, foot, plateY, usableX, usableY, requestedSeams);
+  const sectionPlan = planSections(o, L, foot, printEnvelopes(o, L, foot, OW, H, Hb), usableX, usableY, requestedSeams);
   const split = sectionPlan.seams.length > 0;
   const px = L / 2 - pinIn(o);
   const pinPositions = [-px, px];
@@ -121,12 +122,34 @@ export function solve(o: Options, minimumWallHeight = 0, requestedSeams?: readon
     plateZ: Math.max(deckPlateZ, wallPlateZ, o.cover ? coverThicknessOf(o) : 0), // a riser prints on its side, as thick as a wall
     usableX, usableY, usableZ, floorCells, floor: [fx0, fy0, fx1, fy1], foot,
   };
+  // An aligned Gridfinity floor can overhang only one lane end. Before adding
+  // more joints, move a single internal cut within the real source envelopes,
+  // retaining the established center plan's complete bearing and pin schedule.
+  if (requestedSeams === undefined && grid && !o.cascade && (sectionPlan.seams.length > 1 || sectionPlan.sectionError)) {
+    const centered: Derived = { ...derived, split: true, seams: [0], pinPositions: [-px, px], sectionError: undefined };
+    const originalTabs = laneOf(o, centered, "top").tabs;
+    const ranges = printSeamRanges(o, centered, deckPlateY, snapTop(o));
+    // An arithmetic capacity endpoint can round outward in Float32. Retain
+    // it when valid, then try the same protected interval's interior once.
+    for (const seam of ranges.sort((first, second) =>
+      Math.abs(Math.max(first[0], Math.min(0, first[1]))) - Math.abs(Math.max(second[0], Math.min(0, second[1]))))
+      .flatMap(([minimum, maximum]) => [Math.max(minimum, Math.min(0, maximum)), minimum + (maximum - minimum) / 2])) {
+      const candidate: Derived = { ...centered, seams: [seam], plateX: sectionSpan(foot, [seam]) };
+      const tabs = laneOf(o, candidate, "top").tabs;
+      if (tabs.length !== originalTabs.length || tabs.some((position, index) => position !== originalTabs[index])) continue;
+      if ([tabs.filter(position => position < seam), tabs.filter(position => position > seam)]
+        .some(sectionTabs => sectionTabs.length < 2)) continue;
+      if (check(o, candidate).some(message => message.startsWith("FAIL"))) continue;
+      Object.assign(derived, candidate);
+      break;
+    }
+  }
   if (requestedSeams !== undefined) {
     const original = solve(o, minimumWallHeight);
     const seam = requestedSeams[0];
     if (original.seams.length !== 1)
       throw new Error("Explicit print seams require an original two-section lane");
-    if (!derived.sectionError && !sharedPrintSeamRanges(o, original, original.plateY)
+    if (!derived.sectionError && !printSeamRanges(o, original, deckPlateY, snapTop(o))
       .some(([minimum, maximum]) => seam >= minimum - 1e-8 && seam <= maximum + 1e-8))
       throw new Error("Requested print seam must preserve the original outer-wall bearings and pin roots of a two-section lane");
   }
@@ -163,19 +186,38 @@ function sectionCapacity(options: Options, transverseSpan: number, usableBedX: n
 
 /** Both arithmetic and emitted Float32 bounds must fit. In particular, decimal
  * section coordinates can round outward even when their nominal length fits. */
-function sectionSpan(foot: Derived["foot"], seams: number[]): number {
+function sectionSpan(foot: Derived["foot"], seams: readonly number[], tongue = K.spliceDepth): number {
   return Math.max(...[foot[0], ...seams].map((start, index) => {
-    const end = seams[index] ?? foot[2], tongueStart = start - (index ? K.spliceDepth : 0);
+    const end = seams[index] ?? foot[2], tongueStart = start - (index ? tongue : 0);
     return Math.max(end - tongueStart, Math.fround(end) - Math.fround(tongueStart));
   }));
+}
+
+/** Keep nominal and outward-rounded source endpoints consistent with mesh export. */
+function printedSpan(minimum: number, maximum: number): number {
+  return Math.max(maximum - minimum, Math.fround(maximum) - Math.fround(minimum));
+}
+
+function printEnvelopes(options: Options, length: number, foot: Derived["foot"], outerWidth: number, height: number, bottomHeight: number, wallSnapTip = snapTop(options)) {
+  const plain: Derived["foot"] = [-length / 2, -outerWidth / 2, length / 2, outerWidth / 2];
+  const tongues = gangs(options) ? widestTongues(options) : 0;
+  const deckWidth = options.base === "gridfinity" ? printedSpan(foot[1], foot[3])
+    : printedSpan(-outerWidth / 2 - (tongues === 2 ? gangReach(options) : 0), outerWidth / 2 + (tongues ? gangReach(options) : 0));
+  return [
+    { name: "deck section", foot, transverseSpan: deckWidth, tongue: K.spliceDepth },
+    { name: "laid wall", foot: plain, transverseSpan: printedSpan(0, Math.max(height, bottomHeight) + wallSnapTip), tongue: 0 },
+    ...(options.cover ? [{ name: "cover", foot: plain, transverseSpan: printedSpan(-outerWidth / 2, outerWidth / 2), tongue: 0 }] : []),
+  ];
 }
 
 /** Preserve the existing center joint when it fits. Longer lanes use symmetric
  * sections, with enough end room for the chute/window and enough interior room
  * for two supporting ears and a retaining pin. Never shorten the assembly. */
-function planSections(options: Options, length: number, foot: Derived["foot"], transverseSpan: number,
+function planSections(options: Options, length: number, foot: Derived["foot"], envelopes: ReturnType<typeof printEnvelopes>,
   usableBedX: number, usableBedY: number, requestedSeams?: readonly number[]): { seams: number[]; sectionError?: string } {
-  const capacity = sectionCapacity(options, transverseSpan, usableBedX, usableBedY);
+  const capacities = envelopes.map(envelope => sectionCapacity(options, envelope.transverseSpan, usableBedX, usableBedY));
+  const fits = (seams: readonly number[]) => envelopes.every((envelope, index) =>
+    sectionSpan(envelope.foot, seams, envelope.tongue) <= capacities[index]);
   if (requestedSeams !== undefined) {
     if (requestedSeams.some((position, index) => !Number.isFinite(position) || position <= -length / 2
       || position >= length / 2 || index > 0 && position <= requestedSeams[index - 1]))
@@ -185,11 +227,12 @@ function planSections(options: Options, length: number, foot: Derived["foot"], t
     if (options.cascade || options.base !== "flat" || requestedSeams.length !== 1)
       throw new Error("Explicit print seams support only flat, non-cascading lanes with one cut");
     const seams = [...requestedSeams];
-    return sectionSpan(foot, seams) <= capacity ? { seams }
+    return fits(seams) ? { seams }
       : { seams, sectionError: "Requested print sections do not fit the selected printer" };
   }
-  if (sectionSpan(foot, []) <= capacity) return { seams: [] };
-  if (Math.max(-foot[0], foot[2]) + K.spliceDepth <= capacity && sectionSpan(foot, [0]) <= capacity) return { seams: [0] };
+  if (fits([])) return { seams: [] };
+  // Keep the established centre plan whenever each actual source can print it.
+  if (fits([0])) return { seams: [0] };
   const halfSpan = Math.max(-foot[0], foot[2]);
   const frame = seamKeyFrameHalfWidth(options);
   const protectedEnd = Math.max(pinIn(options) + pinKeepOut(options) + frame,
@@ -201,20 +244,34 @@ function planSections(options: Options, length: number, foot: Derived["foot"], t
     const endSectionLength = Math.max(2 * halfSpan / sectionCount, minimumEnd);
     const interiorSectionLength = (2 * halfSpan - 2 * endSectionLength) / (sectionCount - 2);
     if (interiorSectionLength < minimumInterior - 1e-8) break;
-    if (Math.max(endSectionLength, interiorSectionLength) + K.spliceDepth > capacity) continue;
     const seams = Array.from({ length: sectionCount - 1 }, (_, index) => -halfSpan + endSectionLength + index * interiorSectionLength);
-    if (sectionSpan(foot, seams) <= capacity) return { seams };
+    if (fits(seams)) return { seams };
   }
   return { seams: [], sectionError: "Cannot fit printable sections while preserving the chute, loading window and joint supports; use a larger printer or smaller can" };
 }
 
-/** Alternate cuts for a flat, two-section lane. Preserve all original outer-wall
- * bearings and pin roots; joint planning must not buy space by removing support. */
+/** Alternate shared-divider cuts for a flat, two-section lane, including the
+ * shared pin crest. Ordinary explicit cuts retain their ordinary wall envelope. */
 export function sharedPrintSeamRanges(options: Options, derived: Derived, transverseSpan: number): [number, number][] {
-  if (options.cascade || options.base !== "flat" || derived.seams.length !== 1) return [];
-  const capacity = sectionCapacity(options, transverseSpan, derived.usableX, derived.usableY);
-  let ranges: [number, number][] = [[Math.max(-derived.L / 2, derived.foot[2] + K.spliceDepth - capacity),
-    Math.min(derived.L / 2, derived.foot[0] + capacity)]];
+  if (options.base !== "flat") return [];
+  return printSeamRanges(options, derived, transverseSpan, sharedWallSnapTop(options));
+}
+
+/** Preserve original outer-wall bearings and pin roots for the actual source. */
+function printSeamRanges(options: Options, derived: Derived, transverseSpan: number, wallSnapTip: number): [number, number][] {
+  if (options.cascade || derived.seams.length !== 1) return [];
+  // The requested transverse span belongs to the deck; walls and covers have
+  // their own orientation and no deck splice tongue.
+  const envelopes = printEnvelopes(options, derived.L, derived.foot, derived.OW, derived.H, derived.Hb, wallSnapTip);
+  const ordinaryDeck = envelopes[0];
+  const deckCapacity = sectionCapacity(options, Math.max(transverseSpan, ordinaryDeck.transverseSpan,
+    // Shared follower collars extend from the negative side of the outer wall.
+    printedSpan(derived.OW / 2 - transverseSpan, derived.OW / 2)), derived.usableX, derived.usableY);
+  const plainCapacities = envelopes.slice(1).map(envelope => sectionCapacity(options, envelope.transverseSpan, derived.usableX, derived.usableY));
+  let ranges: [number, number][] = [[Math.max(-derived.L / 2, derived.foot[2] + K.spliceDepth - deckCapacity,
+    ...plainCapacities.map(capacity => derived.L / 2 - capacity)),
+    Math.min(derived.L / 2, derived.foot[0] + deckCapacity,
+      ...plainCapacities.map(capacity => -derived.L / 2 + capacity))]];
   const frame = seamKeyFrameHalfWidth(options);
   const protectedSites = [
     ...derived.pinPositions.map(position => ({ position, radius: frame + pinKeepOut(options) })),
@@ -238,31 +295,30 @@ export function laneLengthFor(o: Options, cans: number, bottom = false): number 
   return minimumQueueLength(o, cans, bottom);
 }
 
-/** Room for at least one can on every deck and for opposing retaining pins. */
+/** Room for a can on every deck, opposing pin roots and cascade ear-to-pin clearance. */
 export function minimumLaneLength(options: Options): number {
-  return Math.max(minimumQueueLength(options, 1), 2 * (pinIn(options) + pinKeepOut(options)));
+  return Math.max(minimumQueueLength(options, 1), 2 * (pinIn(options) + pinKeepOut(options)),
+    options.cascade ? insetFor(options) + tabIn + pinIn(options) + tabClear : 0);
 }
 
 export function check(o: Options, d: Derived): string[] {
   const w: string[] = [];
   if (d.sectionError) w.push(`FAIL ${d.sectionError}`);
-  const big = Math.max(d.usableX, d.usableY);
-  if (d.plateX > big) w.push(`FAIL lane section ${d.plateX.toFixed(0)} mm is longer than the bed`);
-  if (d.plateY > big) w.push(`FAIL lane width ${d.plateY.toFixed(0)} mm is wider than the bed - can is too long for this printer`);
-  // Each side can clear the long bed axis while the pair still fits no orientation.
-  const fitsSquare = d.plateX <= d.usableX && d.plateY <= d.usableY;
-  const fitsTurned = d.plateY <= d.usableX && d.plateX <= d.usableY;
-  if (!fitsSquare && !fitsTurned) w.push(`FAIL lane ${d.plateX.toFixed(0)} × ${d.plateY.toFixed(0)} mm fits the ${d.usableX.toFixed(0)} × ${d.usableY.toFixed(0)} mm bed in neither orientation`);
+  for (const envelope of printEnvelopes(o, d.L, d.foot, d.OW, d.H, d.Hb)) {
+    const length = sectionSpan(envelope.foot, d.seams, envelope.tongue);
+    const capacity = sectionCapacity(o, envelope.transverseSpan, d.usableX, d.usableY);
+    if (length > capacity) w.push(`FAIL ${envelope.name} ${length.toFixed(0)} × ${envelope.transverseSpan.toFixed(0)} mm fits the ${d.usableX.toFixed(0)} × ${d.usableY.toFixed(0)} mm bed in neither orientation${o.bedKeepOut?.length ? " clear of printer exclusions" : ""} - can is too long for this printer`);
+  }
   if (d.plateZ > d.usableZ) w.push(`FAIL plate ${d.plateZ.toFixed(0)} mm is taller than the ${d.usableZ.toFixed(0)} mm of Z this printer leaves clear`);
   // The end wall lies flat as OW by H: its snap tips reach the deck underside at
   // z = 0 and its corner posts reach full tier height. Only printed end walls count.
   for (let tier = 0; tier < o.tiers; tier++) {
     if (tier === rearTier(o)) continue;
     const ln = laneOf(o, d, tierRole(o, tier));
-    const [along, across] = [ln.H, d.OW];
-    const fits = (along <= d.usableX && across <= d.usableY) || (across <= d.usableX && along <= d.usableY);
+    const [along, across] = [printedSpan(-ln.H, 0), printedSpan(-d.OW / 2, d.OW / 2)];
+    const fits = along <= sectionCapacity(o, across, d.usableX, d.usableY);
     if (!fits) {
-      w.push(`FAIL end wall ${along.toFixed(0)} × ${across.toFixed(0)} mm fits the ${d.usableX.toFixed(0)} × ${d.usableY.toFixed(0)} mm bed in neither orientation - use a smaller can or a bigger printer`);
+      w.push(`FAIL end wall ${along.toFixed(0)} × ${across.toFixed(0)} mm fits the ${d.usableX.toFixed(0)} × ${d.usableY.toFixed(0)} mm bed in neither orientation${o.bedKeepOut?.length ? " clear of printer exclusions" : ""} - use a smaller can or a bigger printer`);
       break;
     }
   }
@@ -274,6 +330,26 @@ export function check(o: Options, d: Derived): string[] {
   // solid, one piece, no overhang, and it will not seat.
   if (d.inset && Math.abs(d.inset + tabIn - pinIn(o)) < tabClear)
     w.push(`FAIL a ${o.canD} mm can puts the deck's front ear on the pin below - the tier will not seat`);
+  // Every receiver cuts the wall bottom, including the extra pins between
+  // multiple seams. Validate fixed seam/end ears as well as filtered interior
+  // ears: manifold validity alone cannot detect a receiver removing a prong.
+  for (const role of new Set(Array.from({ length: o.tiers }, (_, tier) => tierRole(o, tier)))) {
+    const lane = laneOf(o, d, role);
+    if (lane.tabs.some(ear => d.pinPositions.some(pin => Math.abs(ear - pin) < tabClear - 1e-8)))
+      w.push(`FAIL ${role} wall ears overlap retaining-pin receivers or their protected roots - use a larger printer or smaller can`);
+    if (lane.tabs.some(ear => d.seams.some(seam => Math.abs(ear - seam)
+      < K.earW / 2 + clearanceOf(o) + K.ligMin - 1e-8))
+      // Protect roots at the actual cut; key sockets sit at different heights.
+      || d.pinPositions.some(pin => d.seams.some(seam => Math.abs(pin - seam) < pinKeepOut(o) - 1e-8)))
+      w.push(`FAIL ${role} print seams cut protected bearing or pin-root material - use a larger printer or smaller can`);
+    if (d.seams.length > 1) {
+      const ends = [-d.L / 2, ...d.seams, d.L / 2];
+      if (ends.slice(0, -1).some((start, index) =>
+        lane.tabs.filter(position => position > start && position < ends[index + 1]).length
+          < (index === 0 || index === ends.length - 2 ? 1 : 2)))
+        w.push(`FAIL ${role} wall sections need at least one deck bearing at each end and two in every interior section - use a larger printer or smaller can`);
+    }
+  }
   if (d.px + 1e-8 < pinKeepOut(o))
     w.push("FAIL opposing tier pins and their snap roots leave no solid ligament - lengthen the lane");
   if (d.n < 1) w.push("FAIL no cans fit on a deck - lengthen the lane");

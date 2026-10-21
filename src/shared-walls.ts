@@ -283,6 +283,7 @@ export function planSharedAssembly<Stack extends ResolvedMixedStack>(originalSta
   const originalLanes = lanesFor(stacks);
   const boundaries = planSharedWalls(stacks, originalLanes, shelfHeight);
   const acceptedSites = new Map<number, NonNullable<ReturnType<typeof allocateSites>>>();
+  const emptyJointQueries = new Set<string>();
   // Printer envelopes and joint allocation depend on the cut; intrinsic geometry
   // does not. Both manufacturing failures may therefore enter the cut search.
   const searchable = boundaries.map((_, index) => !incompatibility(stacks[index], stacks[index + 1], originalLanes, shelfHeight));
@@ -304,9 +305,7 @@ export function planSharedAssembly<Stack extends ResolvedMixedStack>(originalSta
       }
       let ranges: [number, number][] = [[-Infinity, Infinity]];
       for (const [index, stack] of group.entries()) {
-        const transverseSpan = Math.max(stack.derived.plateY,
-          stack.derived.OW + (index ? sharedWallCollarExtension(stack.options) : 0),
-          originalLanes[stack.index][0].H + sharedWallSnapTop(stack.options));
+        const transverseSpan = stack.derived.OW + (index ? sharedWallCollarExtension(stack.options) : 0);
         const allowed = sharedPrintSeamRanges(stack.options, stack.derived, transverseSpan);
         ranges = ranges.flatMap(([minimum, maximum]) => allowed.map(([lower, upper]): [number, number] =>
           [Math.max(minimum, lower), Math.min(maximum, upper)]).filter(([lower, upper]) => lower <= upper));
@@ -315,7 +314,18 @@ export function planSharedAssembly<Stack extends ResolvedMixedStack>(originalSta
         const seam = group[0].derived.seams[0];
         ranges = ranges.filter(([minimum, maximum]) => seam >= minimum && seam <= maximum).map(() => [seam, seam]);
       }
-      for (const plan of jointSitePlans(group[0], originalLanes[group[0].index][0], ranges)) {
+      const primary = group[0], originalLane = originalLanes[primary.index][0];
+      const limits = bearingLimitsFor(originalLane, primary.derived.L);
+      // Only zero-output mathematical searches are reusable. Width-dependent
+      // manufacturing checks below still run for every emitted candidate.
+      const query = JSON.stringify([primary.options.cascade, primary.derived.seams.length,
+        primary.options.tiers, primary.options.rearLoad, primary.derived.L, originalLane.xd, originalLane.xe,
+        clearanceOf(primary.options), sharedCoverFingerHalfWidth(primary.options), seamKeyFrameHalfWidth(primary.options),
+        limits.maximumInterval, limits.maximumEnd, ranges],
+      (_, value: unknown) => typeof value === "number" && !Number.isFinite(value) ? String(value) : value);
+      let emittedPlan = false;
+      for (const plan of emptyJointQueries.has(query) ? [] : jointSitePlans(primary, originalLane, ranges)) {
+        emittedPlan = true;
         const candidates = [...stacks];
         for (const stack of group) candidates[stack.index] = { ...stack,
           derived: solve(stack.options, stack.derived.H, [plan.seam]) };
@@ -332,6 +342,7 @@ export function planSharedAssembly<Stack extends ResolvedMixedStack>(originalSta
         memo.set(identity, selected);
         return selected;
       }
+      if (!emittedPlan) emptyJointQueries.add(query);
       const identical = JSON.stringify([group[0].options, group[0].derived]);
       if (groupBoundaries.every(boundary => boundary.kind === "retained")
         && group.every(stack => JSON.stringify([stack.options, stack.derived]) === identical)) {

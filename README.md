@@ -1,8 +1,8 @@
 # can-you-dig-it
 
 Printable can storage, sized to your shelf. Enter the space, the can, and your
-printer bed; get a multi-plate 3MF (Bambu Studio / Orca) or an STL zip with every
-part placed. Runs entirely in the browser: geometry on the
+printer bed; get a multi-plate 3MF for Bambu Studio or an STL zip of unique
+part models. Runs entirely in the browser: geometry on the
 [manifold-3d](https://github.com/elalish/manifold) WASM kernel in a Web Worker,
 viewer in three.js, no server.
 
@@ -165,6 +165,17 @@ lane on your printer before loading the full dispenser.
 
 Two designs: Standard, and Minimal (thin webs, open deck, same joints, about 17 %
 less filament). One `fit` value is added to every clearance.
+
+## Download formats
+
+The 3MF includes every required copy arranged on print plates and any selected or
+imported print settings. The STL zip contains one file per unique part model; it does not include
+copy quantities, plate placement or print settings. For an STL workflow, expand
+**STL files and print copies** below the downloads. Its **File** and **Print copies**
+columns list each exact STL filename and required count, including repeated tier
+parts and seam keys. Set those copy counts in your slicer, arrange them on plates,
+and select printer, material and process settings there.
+Use the 3MF when you want the complete quantities and plate layout included.
 
 ## 3MF layout
 

@@ -120,8 +120,8 @@ try {
           <label class="profilePick profile-setting" hidden>Nozzle<select id="pickNozzle" aria-label="Nozzle" disabled></select></label>
           <label class="profilePick profile-setting" hidden>Process<select id="pickProcess" aria-label="Process" disabled></select></label>
           <label class="profilePick profile-setting" hidden>Filament<select id="pickFilament" aria-label="Filament" disabled></select></label>
-          <label class="check"><input type="checkbox" id="pickTranslucent" disabled> Translucent PETG settings</label>
-          <details class="translucent-help"><summary>What translucent settings change</summary><p>1 wall, no shells, solid, fan off, 20 mm/s. Slow; a 0.8 mm nozzle is fastest.</p></details>
+          <label class="check"><input type="checkbox" id="pickTranslucent" disabled> Translucent settings for selected material</label>
+          <details class="translucent-help"><summary>What translucent settings change</summary><p>Applies to the selected filament: 1 wall, no shells, solid, fan off, 20 mm/s. Slow; a 0.8 mm nozzle is fastest.</p></details>
         </div>
         <label class="profilePick">Or load them from a 3MF<input type="file" id="profileIn" accept=".3mf"></label>
         <span id="profileNow"></span>
@@ -254,7 +254,7 @@ try {
     <div class="actions" id="printActions">
       <button type="button" class="primary" id="dl3mf">Download 3MF project</button>
       <button type="button" id="dlstl">Download STL zip</button>
-      <p class="hint">3MF opens arranged plates in Bambu Studio or Orca and includes selected or imported print settings when loaded. STL ZIP provides individual part models for other slicers; arrange plates and choose settings there. PETG with 0.20 mm layers is recommended: pins, tabs and ears use whole layers at 0.20 mm, not 0.28 mm.</p>
+      <p class="hint">3MF opens arranged plates in Bambu Studio and includes selected or imported print settings when loaded. STL ZIP provides individual part models for other slicers; arrange plates and choose settings there. PETG with 0.20 mm layers is recommended: pins, tabs and ears use whole layers at 0.20 mm, not 0.28 mm.</p>
     </div>
     <div class="plates" id="plates"></div>
     </div>

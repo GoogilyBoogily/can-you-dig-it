@@ -129,8 +129,8 @@ test("preset and auto-feed changes update the minimum without resetting another 
     expect(await depth(page, 0).getAttribute("min")).toBe("112.6");
     await stack(page, 0).locator(".stack-options > summary").click();
     await stack(page, 0).locator('[data-stack-field="cascade"]').check();
-    // 66.3 mm chute plus 12 mm structure, then one diameter and 10 mm stop allowance.
-    expect(await depth(page, 0).getAttribute("min")).toBe("154.6");
+    // Cascade depth also reserves clearance between the front ear and far retaining pin.
+    expect(await depth(page, 0).getAttribute("min")).toBe("159.3");
     expect(await depth(page, 0).inputValue()).toBe("240");
     expect(await depth(page, 1).getAttribute("min")).toBe("112.6");
     expect(await depth(page, 1).inputValue()).toBe("200");
