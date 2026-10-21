@@ -1344,8 +1344,44 @@ function renderIndependentRowsSummary(layout: IndependentRowsLayout, parts: Part
     const note = document.createElement("p"); note.className = "hint";
     note.textContent = `Preview samples the assembly; capacity and export quantities include every row, support and all ${preview.cans} cans.`; summary.append(note);
   }
+  const sources = new Map<string, { key: string; message: string; level: string; pair?: string }>();
+  for (const row of layout.rows) {
+    // Match rows.ts rowLevelLabel and retained-boundary formats exactly; unmatched warnings stay verbatim.
+    const level = `Level ${row.index + 1} (Row ${row.requestIndex + 1}${row.request.repeat > 1 ? `, copy ${row.repeatIndex + 1} of ${row.request.repeat}` : ""})`;
+    const retained = new Map<string, { reason: string; pair: string }>();
+    for (const boundary of row.layout.boundaries ?? []) if (boundary.kind === "retained") {
+      const pair = `${boundary.firstStackIndex + 1} and ${boundary.secondStackIndex + 1}`;
+      retained.set(`Lanes ${pair} retain both walls: ${boundary.reason}`, { reason: boundary.reason, pair });
+    }
+    for (const warning of row.layout.warnings) {
+      const boundary = retained.get(warning);
+      sources.set(`${level}: ${warning}`, {
+        key: boundary ? `reason:${boundary.reason}` : `message:${warning}`,
+        message: boundary ? `Both walls retained: ${boundary.reason}` : warning,
+        level, pair: boundary?.pair,
+      });
+    }
+  }
+  type WarningGroup = { message: string; levels: Map<string, string[]> };
+  const groups = new Map<string, WarningGroup>();
+  const entries: (string | WarningGroup)[] = [];
   for (const warning of layout.warnings) {
-    const note = document.createElement("p"); note.className = "warn"; note.textContent = warning; summary.append(note);
+    const source = sources.get(warning);
+    if (!source) { entries.push(warning); continue; }
+    let group = groups.get(source.key);
+    if (!group) {
+      group = { message: source.message, levels: new Map() };
+      groups.set(source.key, group); entries.push(group);
+    }
+    let pairs = group.levels.get(source.level);
+    if (!pairs) { pairs = []; group.levels.set(source.level, pairs); }
+    if (source.pair) pairs.push(source.pair);
+  }
+  for (const entry of entries) {
+    const note = document.createElement("p"); note.className = "warn";
+    note.textContent = typeof entry === "string" ? entry
+      : `${entry.message} · ${[...entry.levels].map(([level, pairs]) => `${level}${pairs.length ? `: lanes ${pairs.join(", ")}` : ""}`).join("; ")}`;
+    summary.append(note);
   }
 }
 

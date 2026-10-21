@@ -67,7 +67,7 @@ test("settings estimates keep only the in-flight request and latest edit", async
             if(!callback) return;
             if(event.data.type === "estimated" && !delayed) {
               delayed = true; state.waitingEstimate = true;
-              setTimeout(() => callback.call(this,event),1500);
+              state.releaseEstimate = () => callback.call(this,event);
             } else callback.call(this,event);
           };
         }
@@ -81,6 +81,7 @@ test("settings estimates keep only the in-flight request and latest edit", async
     await page.check("#pickTranslucent");
     await page.uncheck("#pickTranslucent");
     await page.check("#pickTranslucent");
+    await page.evaluate(() => (window as any).releaseEstimate());
     await page.waitForFunction(() => document.getElementById("summary")?.textContent?.includes("solid;") && !document.getElementById("summary")?.textContent?.includes("recalculating"),null,{timeout:90000});
     const requests = await page.evaluate(() => (window as any).requests);
     expect(requests.filter((request:any) => request.type === "build")).toHaveLength(1);

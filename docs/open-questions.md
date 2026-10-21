@@ -241,8 +241,13 @@ guides. These unresolved maintenance items need explicit tracking:
   establish the estimate-queue failure's cause. Preserve the original
   [audit verification](archive/DESIGN-IS-2026-10-17/05-verification.md) and
   [implementation result](archive/DESIGN-IS-2026-10-17/07-implementation-result.md).
-  A future investigation must reproduce and diagnose it without weakening waits,
-  timeouts or assertions; subsequent passes alone do not close it.
+  **Test ordering corrected 2026-10-21:** controlled native-worker traces reproduce
+  three requests when a reply arrives between edits, while retaining one in-flight
+  request and the correct final estimate. The old 1,500 ms hold did not guarantee
+  all edits occurred before release. The test now explicitly holds the real reply
+  until the last edit, preserving every assertion and timeout. Both catalogue/build
+  startup orders preserve the queue contract. These traces establish the mechanism;
+  absent historical event timings, they do not prove the old incident's exact cause.
 
 ## Next steps
 

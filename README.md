@@ -48,8 +48,10 @@ sharing and top-cover flags; older links keep their existing modes. See the
 for assembly and mechanical limits.
 
 Repeated rows are labelled by physical **Level**, with their editor row and copy
-shown in results and errors. A malformed sharing or cover flag preserves valid
-lane settings and blocks downloads until that checkbox is explicitly changed.
+shown in results and errors. Print groups identical row warnings and wall-sharing
+reasons, showing each message once followed by every affected level, row, copy and
+lane pair; detailed boundary lists remain available. A malformed sharing or cover
+flag preserves valid lane settings and blocks downloads until that checkbox is explicitly changed.
 Switching modes manually preserves the mixed-stack sharing choice.
 
 Enable **Share compatible walls** to replace compatible neighboring walls with one
