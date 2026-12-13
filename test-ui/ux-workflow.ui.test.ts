@@ -356,3 +356,21 @@ test("a process-only edit in Setup updates estimates without requesting new geom
     expect(await page.locator("#estimateDetails").textContent()).toContain("approximate");
   } finally { await page.close(); }
 }, 120_000);
+
+test("Share remains clickable above the footer when preview controls exceed the available height", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 660 } });
+  try {
+    await localFonts(page);
+    await page.context().grantPermissions(["clipboard-write"]);
+    await page.goto(uniformFixtureUrl(`${address}#w=168&d=305&h=254`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }));
+    await page.selectOption("#pickPrinter", "Bambu Lab P2S");
+    await ready(page);
+    await page.locator("#dimensionDetails > summary").click();
+    await page.locator("#share").click();
+    await page.waitForFunction(() => document.getElementById("status")!.textContent === "Link copied.");
+    const share = await page.locator("#share").boundingBox();
+    const footer = await page.locator(".foot").boundingBox();
+    expect(share!.y + share!.height).toBeLessThanOrEqual(footer!.y);
+    expect((await page.locator("#viewer").boundingBox())!.height).toBeGreaterThanOrEqual(200);
+  } finally { await page.close(); }
+}, 120000);
