@@ -1,3 +1,4 @@
+import { uniformFixtureUrl } from "./uniform-fixtures";
 import { test, expect, beforeAll, afterAll } from "bun:test";
 import { chromium, type Browser, type Page, type Download } from "playwright";
 import { zipSync, unzipSync, strToU8 } from "fflate";
@@ -112,8 +113,8 @@ async function previewReady(page: Page) {
   await page.waitForFunction(() => !document.getElementById("results")!.hidden
     && !document.getElementById("status")!.classList.contains("busy"), null, { timeout: 90_000 });
 }
-async function open(page: Page, fragment = "w=160&d=305&h=254") {
-  await page.goto(`${address}${fragment ? `#${fragment}` : ""}`);
+async function open(page: Page, fragment = "w=168&d=305&h=254") {
+  await page.goto(fragment ? uniformFixtureUrl(`${address}#${fragment}`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }) : address);
   await ready(page);
 }
 async function pickerReady(page: Page) {
@@ -187,11 +188,11 @@ for (const action of ["printer", "clear", "navigation"] as const) {
       await uploadDelayed(page, "delayed-old.3mf");
       if (action === "printer") await page.selectOption("#pickPrinter", "Bambu Lab X1 Carbon");
       else if (action === "clear") await page.click("#profileClear");
-      else await page.evaluate(() => { location.hash = "w=161&d=305&h=254"; });
+      else await page.evaluate(() => { location.hash = "w=169&d=305&h=254"; });
       await page.waitForFunction(expected => expected === "clear"
         ? document.getElementById("profileNow")!.textContent!.includes("No print settings loaded")
         : expected === "printer" ? (document.getElementById("pickPrinter") as HTMLSelectElement).value === "Bambu Lab X1 Carbon"
-        : (document.querySelector('[name="w"]') as HTMLInputElement).value === "161", action);
+        : (document.querySelector('[name="w"]') as HTMLInputElement).value === "169", action);
       const expectedStorage = await page.evaluate(() => localStorage.getItem("can-you-dig-it.profile"));
       const expectedLabel = await page.textContent("#profileNow");
       const ignored = page.waitForEvent("console", { predicate: message => message.text().includes("ignored superseded profile import delayed-old") });
@@ -226,13 +227,13 @@ for (const action of ["import", "clear", "navigation"] as const) {
     await page.route("**/profiles/index.json", async route => { await heldCatalogue; await route.continue(); });
     try {
       const incoming = defaultPicks(catalogue, "Bambu Lab A1 mini 0.4 nozzle");
-      await page.goto(`${address}#${new URLSearchParams({ ...incoming, translucent: "off", w: "160", d: "305", h: "254" })}`);
+      await page.goto(uniformFixtureUrl(`${address}#${new URLSearchParams({ ...incoming, translucent: "off", w: "168", d: "305", h: "254" })}`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }));
       await previewReady(page);
       expect(await page.isDisabled("#dl3mf")).toBe(true);
       expect(await page.isDisabled("#dlstl")).toBe(true);
       if (action === "import") { await page.setInputFiles("#profileIn", profileFile("newest.3mf", laterConfig)); await profileLabel(page, "newest.3mf"); }
       else if (action === "clear") await page.click("#profileClear");
-      else await page.evaluate(picks => { location.hash = new URLSearchParams({ ...picks, translucent: "off", w: "161", d: "305", h: "254" }).toString(); }, laterPicks);
+      else await page.evaluate(fragment => { location.hash = fragment; }, new URL(uniformFixtureUrl(`${address}#${new URLSearchParams({ ...laterPicks, translucent: "off", w: "169", d: "305", h: "254" })}`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 })).hash);
       releaseCatalogue(); await pickerReady(page);
       if (action === "clear") {
         expect(await page.inputValue("#pickPrinter")).toBe("");
@@ -359,12 +360,17 @@ test("custom settings have persistent Share disclosure while stock settings keep
   } finally { await page.close(); }
 });
 
-for (const fragment of ["", "w=160&d=305&h=254"]) {
+for (const fragment of ["", "w=168&d=305&h=254"]) {
   test(`saved bed and exclusions own the first build on ${fragment ? "a design without a target" : "a bare visit"}`, async () => {
     const saved = storedProfile(miniConfig, "mini.3mf");
     const page = await instrumentedPage(saved);
     try {
-      await open(page, fragment);
+      if (fragment) {
+        await page.goto(`${address}#${fragment}`);
+        await page.waitForSelector("#confirmUniform:not([hidden])");
+        expect(await page.isDisabled("#dl3mf")).toBe(true);
+        await page.click("#confirmUniform"); await ready(page);
+      } else await open(page, fragment);
       const builds = await page.evaluate(() => (window as unknown as IntentWindow).auditRequests.filter(request => request.type === "build"));
       expect(builds.length).toBeGreaterThan(0);
       for (const build of builds) {
@@ -381,7 +387,7 @@ test("blank navigation restores the saved volume while an explicit link retains 
   const saved = storedProfile(miniConfig, "mini.3mf");
   const page = await instrumentedPage(saved);
   try {
-    await open(page, "w=160&d=305&h=254&bedX=220&bedY=221&bedZ=222");
+    await open(page, "w=168&d=305&h=254&bedX=220&bedY=221&bedZ=222");
     expect(await page.inputValue('#form [name="bedX"]')).toBe("220");
     const explicitBuilds = await page.evaluate(() => (window as unknown as IntentWindow).auditRequests.filter(request => request.type === "build"));
     expect(explicitBuilds.length).toBeGreaterThan(0);
@@ -399,9 +405,12 @@ test("blank navigation restores the saved volume while an explicit link retains 
     }
     await page.evaluate(() => {
       (window as unknown as IntentWindow).auditRequests = [];
-      location.hash = "w=160&d=305&h=254&machine=Unavailable&process=Unavailable&filament=Unavailable";
+      location.hash = "w=168&d=305&h=254&machine=Unavailable&process=Unavailable&filament=Unavailable";
     });
     await profileLabel(page, "unavailable or incompatible");
+    await page.waitForSelector("#confirmUniform:not([hidden])");
+    expect(await page.isDisabled("#dl3mf")).toBe(true);
+    await page.click("#confirmUniform");
     await page.waitForFunction(() => (window as unknown as IntentWindow).auditRequests.some(request => request.type === "build"));
     await ready(page);
     const fallbackBuilds = await page.evaluate(() => (window as unknown as IntentWindow).auditRequests.filter(request => request.type === "build"));
@@ -415,7 +424,7 @@ test("blank navigation restores the saved volume while an explicit link retains 
 });
 
 for (const target of ["valid", "invalid"] as const) {
-  test(`a held ${target} target keeps the provisional saved bed truthful and blocks manufacturing downloads`, async () => {
+  test(`a held ${target} target keeps an explicit provisional volume distinct from saved settings and blocks manufacturing downloads`, async () => {
     const saved = storedProfile(miniConfig, "mini.3mf");
     const page = await instrumentedPage(saved);
     let releaseCatalogue!: () => void;
@@ -424,12 +433,12 @@ for (const target of ["valid", "invalid"] as const) {
     const incoming = target === "valid" ? stockPicks : { ...stockPicks, machine: "Unavailable printer 0.4 nozzle" };
     try {
       await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-      await page.goto(`${address}#${new URLSearchParams({ ...incoming, translucent: "off", w: "160", d: "305", h: "254" })}`);
+      await page.goto(uniformFixtureUrl(`${address}#${new URLSearchParams({ ...incoming, translucent: "off", w: "168", d: "305", h: "254", bedX: "220", bedY: "221", bedZ: "222" })}`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }));
       await previewReady(page);
       const provisionalBuilds = await page.evaluate(() => (window as unknown as IntentWindow).auditRequests.filter(request => request.type === "build"));
       expect(provisionalBuilds.length).toBeGreaterThan(0);
       for (const build of provisionalBuilds) {
-        expect(build.options!.bed).toEqual([180, 180, 180]);
+        expect(build.options!.bed).toEqual([220, 221, 222]);
         expect(build.options!.bedKeepOut).toEqual([[0, 0, 10, 10]]);
       }
       expect(await page.isDisabled("#dl3mf")).toBe(true);
@@ -449,8 +458,8 @@ for (const target of ["valid", "invalid"] as const) {
       if (target === "invalid") await profileLabel(page, "unavailable or incompatible");
       else await page.waitForFunction(() => (document.getElementById("pickNozzle") as HTMLSelectElement).value === "Bambu Lab P2S 0.4 nozzle");
       await ready(page);
-      const finalBed = target === "valid" ? "256" : "180";
-      for (const axis of ["bedX", "bedY", "bedZ"]) expect(await page.inputValue(`#form [name="${axis}"]`)).toBe(finalBed);
+      const finalBed = target === "valid" ? ["256", "256", "256"] : ["220", "221", "222"];
+      for (const [index, axis] of ["bedX", "bedY", "bedZ"].entries()) expect(await page.inputValue(`#form [name="${axis}"]`)).toBe(finalBed[index]);
       expect(await page.locator("#printTargetNotice").isHidden()).toBe(true);
       expect((await exportedArchive(page))["Metadata/project_settings.config"]).toEqual(new Uint8Array(target === "valid" ? stockConfig : miniConfig));
       expect(await page.evaluate(() => localStorage.getItem("can-you-dig-it.profile"))).toBe(saved);
@@ -464,7 +473,7 @@ for (const recovery of ["import", "clear"] as const) {
     await page.route("**/profiles/index.json", route => route.abort("failed"));
     try {
       await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-      await page.goto(`${address}#${new URLSearchParams({ ...stockPicks, translucent: "off", w: "160", d: "305", h: "254" })}`);
+      await page.goto(uniformFixtureUrl(`${address}#${new URLSearchParams({ ...stockPicks, translucent: "off", w: "168", d: "305", h: "254" })}`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }));
       await previewReady(page);
       await profileLabel(page, "Couldn't load the printer list");
       expect(await page.isDisabled("#dl3mf")).toBe(true);
@@ -501,7 +510,7 @@ test("a failed import preserves unresolved link picks until the catalogue applie
   await page.route("**/profiles/index.json", async route => { await catalogueGate; await route.continue(); });
   try {
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-    await page.goto(`${address}#${new URLSearchParams({ ...stockPicks, translucent: "off", w: "160", d: "305", h: "254" })}`);
+    await page.goto(uniformFixtureUrl(`${address}#${new URLSearchParams({ ...stockPicks, translucent: "off", w: "168", d: "305", h: "254" })}`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }));
     await previewReady(page);
     await page.setInputFiles("#profileIn", { name: "bad.3mf", mimeType: "model/3mf", buffer: Buffer.from("not a zip") });
     await page.waitForFunction(() => document.getElementById("status")!.textContent!.includes("Couldn't read that 3MF"));
@@ -526,7 +535,7 @@ test("a later successful file read wins after the pending catalogue profile appl
   const catalogueGate = new Promise<void>(resolve => { releaseCatalogue = resolve; });
   await page.route("**/profiles/index.json", async route => { await catalogueGate; await route.continue(); });
   try {
-    await page.goto(`${address}#${new URLSearchParams({ ...stockPicks, translucent: "off", w: "160", d: "305", h: "254" })}`);
+    await page.goto(uniformFixtureUrl(`${address}#${new URLSearchParams({ ...stockPicks, translucent: "off", w: "168", d: "305", h: "254" })}`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }));
     await previewReady(page);
     await uploadDelayed(page, "delayed-after-catalogue.3mf", laterConfig);
     releaseCatalogue();
@@ -615,7 +624,7 @@ for (const timing of ["before queued build", "during actual build"] as const) {
         state.holdNextBuildDebounce = beforeBuild;
         state.delayNextBuildResponse = true;
       }, timing === "before queued build");
-      await page.fill('#form [name="w"]', "161");
+      await page.fill('#form [name="w"]', "169");
       if (timing === "before queued build") {
         await page.waitForFunction(() => (window as unknown as IntentWindow).heldBuildDebounce !== null);
       } else {
@@ -626,7 +635,7 @@ for (const timing of ["before queued build", "during actual build"] as const) {
       await page.click("#share");
       await page.waitForFunction(() => document.getElementById("status")!.textContent === "Link copied.");
       const copied = new URLSearchParams(new URL(await page.evaluate(() => navigator.clipboard.readText())).hash.slice(1));
-      expect(copied.get("w")).toBe("161");
+      expect(copied.get("w")).toBe("169");
       if (timing === "before queued build") {
         expect(await page.evaluate(() => (window as unknown as IntentWindow).auditRequests.filter(request => request.type === "build").length)).toBe(beforeShareRequests);
         await page.evaluate(() => {
@@ -643,7 +652,7 @@ for (const timing of ["before queued build", "during actual build"] as const) {
       const preserved = await page.evaluate(() => (window as unknown as IntentWindow).buildFeedback.at(-1));
       expect(preserved).toMatchObject({ before: "Link copied.", after: "Link copied." });
       await page.evaluate(() => { (window as unknown as IntentWindow).delayNextBuildResponse = true; });
-      await page.fill('#form [name="w"]', "162");
+      await page.fill('#form [name="w"]', "170");
       await page.waitForFunction(() => (window as unknown as IntentWindow).heldBuildResponses.length === 1, null, { timeout: 90_000 });
       expect(await page.textContent("#status")).toBe("Building parts…");
       await releaseBuiltResponse(page); await ready(page);
@@ -676,7 +685,7 @@ test("a successful import without bed metadata removes pending link picks before
   await page.route("**/profiles/index.json", async route => { await catalogueGate; await route.continue(); });
   const withoutBed = strToU8('{"custom_setting":"no bed metadata","layer_height":"0.28"}');
   try {
-    await page.goto(`${address}#${new URLSearchParams({ ...stockPicks, translucent: "off", w: "160", d: "305", h: "254" })}`);
+    await page.goto(uniformFixtureUrl(`${address}#${new URLSearchParams({ ...stockPicks, translucent: "off", w: "168", d: "305", h: "254" })}`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }));
     await previewReady(page);
     await page.setInputFiles("#profileIn", profileFile("without-bed.3mf", withoutBed));
     await profileLabel(page, "without-bed.3mf");

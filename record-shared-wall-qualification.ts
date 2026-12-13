@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 // Strictly aggregate the original coupon matrix and its actual missing-axis supplement.
 // bun record-shared-wall-qualification.ts <evidence-directory> [log-paths.json] [fresh-report.json]
@@ -7,12 +8,14 @@ import type { PackedPlacement } from "./src/export";
 interface StoredProbe { label: string; point: number[]; featureFrame?: { offsetX: number; heightAboveWall: number; materialHeight: number } }
 interface StoredSample { name: string; source: string; productionSource: MixedPartSource; fit: number; turned: boolean; qty: number; probes: StoredProbe[] }
 interface ProductionEvidence {
+  project: string; projectSha256: string;
   sourceSha256: Record<string, string>; samples: StoredSample[]; productionManifest: MixedPartDescriptor[][];
   placements: PackedPlacement[]; requiredFeatures: string[];
 }
 interface Measurement { part: string; source: string; fit: number; orientation90: boolean; label: string; localPoint: number[]; nearestCenterline: number | null }
 interface CoverageFailure { missingOrientation?: string; present?: boolean[] }
 interface SliceReport {
+  evidence: string; sourceSha256: Record<string, string>;
   sliced: string; failures: CoverageFailure[]; measurements: Measurement[]; projectSha256: string; slicer: string;
   artifactSha256: Record<string, string>; serializedInspection: { copies: number; plates: number };
   plateReports: { plate: number; time: string; grams: number }[]; couponPointsWithBothOrientations: number;
@@ -28,16 +31,71 @@ const directory = resolve(inputDirectory);
 const outputPath = freshReport ? resolve(freshReport) : join(directory, "verification.json");
 if (await Bun.file(outputPath).exists()) throw new Error(`Refusing overwrite ${outputPath}`);
 const hash = async (path: string) => createHash("sha256").update(await Bun.file(path).bytes()).digest("hex");
-const couponEvidence: ProductionEvidence = await Bun.file(`${directory}/production-coupons.json`).json();
-for (const [path, expected] of Object.entries(couponEvidence.sourceSha256)) {
-  if (await hash(path) !== expected || await hash(`${directory}/source/${path}`) !== expected)
-    throw new Error(`Current/archived source differs from frozen generation: ${path}`);
+function hashEntries(manifest: Record<string, string>, job: string, label: string): [string, string][] {
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest) || !Object.keys(manifest).length)
+    throw new Error(`${job}: missing or empty ${label}; legacy evidence cannot establish a new strict qualification`);
+  const entries = Object.entries(manifest);
+  if (entries.some(([path, digest]) => !path || typeof digest !== "string" || !/^[a-f0-9]{64}$/.test(digest)))
+    throw new Error(`${job}: malformed ${label}`);
+  return entries;
 }
+const couponEvidence: ProductionEvidence = await Bun.file(`${directory}/production-coupons.json`).json();
+const couponSources = hashEntries(couponEvidence.sourceSha256, "production-coupons", "source manifest");
 const jobs = [];
+let sliceSettings: { app: string; presets: string; flattenedPresetHashes: (string | undefined)[] } | null = null;
 for (const name of ["production-coupons", "production-axis-supplement", "production-pair-240", "production-cascade-triple-640"]) {
   const reportPath = `${directory}/${name}-toolpaths.json`;
   const report: SliceReport = await Bun.file(reportPath).json();
   const evidence: ProductionEvidence = await Bun.file(`${directory}/${name}.json`).json();
+  if (typeof report.evidence !== "string" || resolve(report.evidence) !== join(directory, `${name}.json`))
+    throw new Error(`${name}: checker report belongs to different generation evidence`);
+  if (typeof evidence.project !== "string" || !/^[a-f0-9]{64}$/.test(evidence.projectSha256)
+    || report.projectSha256 !== evidence.projectSha256 || await hash(evidence.project) !== evidence.projectSha256)
+    throw new Error(`${name}: checked project identity or bytes changed`);
+  const sourceEntries = hashEntries(evidence.sourceSha256, name, "generation source manifest");
+  const checkerSources = hashEntries(report.sourceSha256, name, "checker source manifest");
+  if (sourceEntries.length !== checkerSources.length || sourceEntries.some(([path, digest]) => report.sourceSha256[path] !== digest)
+    || couponSources.some(([path, digest]) => evidence.sourceSha256[path] !== digest))
+    throw new Error(`${name}: checker/generation source manifests disagree`);
+  for (const [path, expected] of sourceEntries) {
+    const archived = resolve(directory, "source", path);
+    if (!archived.startsWith(`${join(directory, "source")}/`)
+      || await hash(path) !== expected || await hash(archived) !== expected)
+      throw new Error(`${name}: current/archived source differs from frozen generation: ${path}`);
+  }
+  if (typeof report.sliced !== "string" || !report.sliced) throw new Error(`${name}: missing sliced directory`);
+  const artifactEntries = hashEntries(report.artifactSha256, name, "checker artifact manifest");
+  const artifacts = new Map(artifactEntries.map(([path, digest]) => [resolve(path), digest]));
+  const plateNumbers = [...new Set(evidence.placements.map(placement => placement.plate + 1))].sort((first, second) => first - second);
+  const requiredArtifacts = ["input.3mf", "input.json", "command.json", "execution.json", "result.json", "report.json",
+    "stdout.log", "stderr.log", "machine.json", "process.json", "filament-1.json", ...plateNumbers.map(plate => `plate_${plate}.gcode`)];
+  if (artifactEntries.length !== requiredArtifacts.length || artifacts.size !== requiredArtifacts.length)
+    throw new Error(`${name}: checker artifact manifest does not match the required job artifacts`);
+  for (const filename of requiredArtifacts) if (!artifacts.has(resolve(report.sliced, filename)))
+    throw new Error(`${name}: checker artifact manifest is incomplete: ${filename}`);
+  for (const [path, expected] of artifactEntries) if (await hash(path) !== expected)
+    throw new Error(`${name}: checked artifact bytes changed: ${path}`);
+  const input = await Bun.file(join(report.sliced, "input.json")).json();
+  if (typeof input.path !== "string" || resolve(input.path) !== resolve(evidence.project)
+    || input.sha256 !== evidence.projectSha256 || await hash(join(report.sliced, "input.3mf")) !== evidence.projectSha256)
+    throw new Error(`${name}: retained slicer input does not match the checked project`);
+  if (typeof input.app !== "string" || !input.app || typeof input.presets !== "string" || !input.presets)
+    throw new Error(`${name}: retained slicer input has no consumer/preset identity`);
+  const settings = { app: resolve(input.app), presets: resolve(input.presets),
+    flattenedPresetHashes: ["machine.json", "process.json", "filament-1.json"].map(filename => artifacts.get(resolve(report.sliced, filename))) };
+  if (sliceSettings && JSON.stringify(settings) !== JSON.stringify(sliceSettings))
+    throw new Error(`${name}: consumer or flattened print settings differ between qualification jobs`);
+  sliceSettings = settings;
+  const measuredProbeCount = evidence.placements.reduce((count, placement) => {
+    const sample = evidence.samples.find(sample => sample.name === placement.part);
+    if (!sample) throw new Error(`${name}: placement has no recorded source ${placement.part}`);
+    return count + sample.probes.length;
+  }, 0);
+  if (!measuredProbeCount || report.measurements.length !== measuredProbeCount
+    || report.serializedInspection.copies !== evidence.placements.length || report.serializedInspection.plates !== plateNumbers.length
+    || JSON.stringify(report.plateReports.map(plate => plate.plate).sort((first, second) => first - second)) !== JSON.stringify(plateNumbers)
+    || JSON.stringify(report.plateReports) !== JSON.stringify(await Bun.file(join(report.sliced, "report.json")).json()))
+    throw new Error(`${name}: checker measurements or serialized plate/copy report disagree with generation`);
   if (report.measurements.some((measurement) => distanceOf(measurement) > .27))
     throw new Error(`${name}: failed deposition probes`);
   if (report.failures.length && (name !== "production-coupons" || report.failures.some((failure) => !failure.missingOrientation)))
@@ -136,11 +194,13 @@ const logPaths: Record<string, string> = logManifest ? await Bun.file(logManifes
   supplementCheck: `${directory}/production-axis-supplement-check.log`,
 };
 async function retain(path: string, destination: string) {
-  if (await Bun.file(destination).exists()) {
+  await mkdir(dirname(destination), { recursive: true });
+  try {
+    await writeFile(destination, await Bun.file(path).bytes(), { flag: "wx" });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
     if (await hash(path) !== await hash(destination)) throw new Error(`Refusing to overwrite different retained evidence ${destination}`);
-    return;
   }
-  await Bun.write(destination, await Bun.file(path).bytes());
 }
 for (const [name, path] of Object.entries(logPaths)) await retain(path, `${directory}/${name}.log`);
 
@@ -200,6 +260,7 @@ const record = { state: "Actual production manufacturing/toolpath qualification 
   preservedPrototypeV1: ".slice/shared-wall-mechanicalgate-20261017/verification.json",
   preservedPrototypeV2: ".slice/shared-wall-mechanicalgate-v2-20261017/verification.json", logPaths,
   physical: "No printer operated; no hand fit, insertion force, creep or loaded strength result. Centreline coverage is approximate, not complete bead reconstruction." };
-await Bun.write(outputPath, JSON.stringify(record, null, 2));
+await mkdir(dirname(outputPath), { recursive: true });
+await writeFile(outputPath, JSON.stringify(record, null, 2), { flag: "wx" });
 console.log(JSON.stringify({ path: outputPath, plates: record.totalPlates, probes: record.totalProbes, restoredReferencePoints: originalProbeMappings.length,
   jobs: jobs.map(({ sourceCounts, ...job }) => job) }, null, 2));

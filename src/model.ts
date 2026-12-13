@@ -3,8 +3,8 @@ export type Vec2 = [number, number];
 export type Vec3 = [number, number, number];
 
 // ---------------------------------------------------------------- spec
-/** standard: the lattice as designed. minimal: same joints and dimensions; wall web, deck
- *  rails, ties and end wall thinned to what the loads need, the cover a perforated sheet. */
+/** standard: the lattice as designed. minimal: same joints, dimensions and wall
+ *  thickness, with thinner deck rails/ties and a perforated-sheet cover. */
 export type Design = "standard" | "minimal";
 export const DESIGNS: readonly Design[] = ["standard", "minimal"];
 
@@ -29,6 +29,13 @@ export const ALONG: readonly Along[] = ["front", "centre", "back"];
  *  takes one, or nothing. Units mate only when printed from the same settings. */
 export type Side = "tongue" | "socket" | "none";
 export const SIDES: readonly Side[] = ["tongue", "socket", "none"];
+
+export interface UniformArrangement {
+  style: "flat" | "cascade";
+  tiers: number;
+  lanesWide: number;
+  length: number;
+}
 
 export interface Options {
   canD: number;
@@ -71,7 +78,7 @@ export const K = {
   deckLo: 4, topgap: 2, lipH: 20,
   lipInset: 8, // the lip pockets, and the first can, this far in from the deck start
   minimalT: 2.5, // the minimal design's fins, ties and end ties
-  padRise: 4, // the recess frame, and every field but hex, starts this far above the ear notch
+  padRise: 4, // every field but hex starts this far above the ear notch
   hexMin: 8, hexMax: 16, ligMin: 1.7, ligRatio: 0.17,
   border: 5, web: 3.5,
   cl: 0.25, // every joint's clearance a side, before `fit`
@@ -83,8 +90,11 @@ export const K = {
   tabW: 16, tabT: 3, pinH: 2.4, coverT: 2.4, earW: 24,
   earRoot: 1, // an ear runs this far into the deck past the wall's inner face, so it is rooted and not a coplanar butt
   // the lip's tab is its own shape, 5 thick by 12 wide, and its pocket is turned 90° from
-  // it: the lip lies on its back to print and stands on the deck
+  // it: the lip prints can-side down and stands on the deck
   lipTabT: 5, lipTabW: 12,
+  lipFloor: 0.8, // blind receiver floor, four 0.2 mm layers
+  lipGuardHeight: 10.05, // covers the 9.85 mm highest prong root at fit +0.3, plus 0.2 mm
+  lipFacadeGap: 0.2, // fixed cosmetic reveal; fit applies to mating clearances, not this seam
   // the cover's grille: the field stops coverInset in from every edge (the pin holes at
   // IW/2 + 1.5 are 6.5 mm outside it), its bars are coverBar of the cell radius, and a
   // split cover keeps a coverSeam-wide solid band each side of every seam

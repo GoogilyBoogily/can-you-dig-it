@@ -107,7 +107,7 @@ test("version 4 requires exactly one explicit strict sharing flag and malformed 
     await page.goto(link(compatible, { shareWalls: "off" })); await ready(page);
     expect(await sharing(page).isChecked()).toBe(false);
     await navigate(page, link()); await page.waitForFunction(() => (document.querySelector('[name="shareWalls"]') as HTMLInputElement).checked); await ready(page);
-    await navigate(page, `${address}#w=160&d=305&h=254&cascade=off&shareWalls=on`);
+    await navigate(page, `${address}#w=168&d=305&h=254&cascade=off&shareWalls=on`);
     await page.waitForFunction(() => (document.getElementById("buildMode") as HTMLSelectElement).value === "uniform");
     expect(await page.locator('[name="shareWalls"]').isChecked()).toBe(false);
     await page.selectOption("#buildMode", "mixed");

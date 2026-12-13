@@ -1,3 +1,4 @@
+import { uniformFixtureUrl } from "./uniform-fixtures";
 import { test, expect, beforeAll, afterAll } from "bun:test";
 import { chromium, type Browser, type Page } from "playwright";
 import { unzipSync, strFromU8, zipSync, strToU8 } from "fflate";
@@ -36,7 +37,7 @@ async function exportedConfig(page: Page) {
 test("clearing translucent settings immediately refreshes print estimates", async () => {
   const page = await browser.newPage();
   try {
-    await page.goto(`${origin}/index.html#w=160&d=305&h=254`);
+    await page.goto(uniformFixtureUrl(`${origin}/index.html#w=168&d=305&h=254`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }));
     await page.waitForSelector("#dl3mf:not([disabled])", { timeout: 90_000 });
     await page.waitForFunction(() => (document.getElementById("pickPrinter") as HTMLSelectElement).options.length > 1);
     await page.selectOption("#pickPrinter", "Bambu Lab P2S");
@@ -61,7 +62,7 @@ test("clearing translucent settings immediately refreshes print estimates", asyn
 
 test("changing to a 0.2 nozzle turns translucent mode off everywhere", async () => {
   const page = await browser.newPage();
-  await page.goto(`${origin}/index.html#w=160&d=305&h=254`);
+  await page.goto(uniformFixtureUrl(`${origin}/index.html#w=168&d=305&h=254`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }));
   await page.waitForFunction(() => (document.getElementById("pickPrinter") as HTMLSelectElement).options.length > 1);
   await page.selectOption("#pickPrinter", "Bambu Lab P2S");
   await page.check("#pickTranslucent");
@@ -85,8 +86,8 @@ test("changing to a 0.2 nozzle turns translucent mode off everywhere", async () 
 test("a shared 0.2 nozzle link turns off unsupported translucent settings", async () => {
   const page = await browser.newPage();
   const picks = defaultPicks(index, "Bambu Lab P2S 0.2 nozzle");
-  const query = new URLSearchParams({ ...picks, translucent: "on", w: "160", d: "305", h: "254" });
-  await page.goto(`${origin}/index.html#${query}`);
+  const query = new URLSearchParams({ ...picks, translucent: "on", w: "168", d: "305", h: "254" });
+  await page.goto(uniformFixtureUrl(`${origin}/index.html#${query}`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }));
   await page.waitForFunction(() => document.getElementById("profileNow")!.textContent!.includes("Translucent mode was turned off"));
   const { config } = await exportedConfig(page);
   expect(config.printer_settings_id).toBe(picks.machine);
@@ -103,7 +104,7 @@ test("an incompatible known preset link keeps the stored profile and usable pick
   const stored = JSON.stringify({ v: 2, name: "my profile", configBase64: Buffer.from(original).toString("base64") });
   await page.addInitScript((profile) => localStorage.setItem("can-you-dig-it.profile", profile), stored);
   const picks = { ...defaultPicks(index, "Bambu Lab P2S 0.4 nozzle"), machine: "Bambu Lab P2S 0.2 nozzle" };
-  await page.goto(`${origin}/index.html#${new URLSearchParams({ machine: picks.machine, process: picks.process, filament: picks.filament, w: "160", d: "305", h: "254" })}`);
+  await page.goto(uniformFixtureUrl(`${origin}/index.html#${new URLSearchParams({ machine: picks.machine, process: picks.process, filament: picks.filament, w: "168", d: "305", h: "254" })}`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }));
   await page.waitForFunction(() => document.getElementById("profileNow")!.textContent!.includes("unavailable or incompatible"));
   expect(await page.inputValue("#pickNozzle")).toBe("Bambu Lab P2S 0.4 nozzle");
   expect(await page.isDisabled("#pickPrinter")).toBe(false);
@@ -115,7 +116,7 @@ test("an incompatible known preset link keeps the stored profile and usable pick
 
 test("imported custom settings retain their bytes even with incompatible known names", async () => {
   const page = await browser.newPage();
-  await page.goto(`${origin}/index.html#w=160&d=305&h=254`);
+  await page.goto(uniformFixtureUrl(`${origin}/index.html#w=168&d=305&h=254`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }));
   await page.waitForSelector("#dl3mf:not([disabled])", { timeout: 90_000 });
   const composed = composeProfile(index, defaultPicks(index, "Bambu Lab P2S 0.4 nozzle"));
   const config = new TextEncoder().encode(JSON.stringify({
@@ -162,7 +163,7 @@ async function delayedWorkerPage(mode: "success" | "error" | "fatal") {
       }
     };
   }, mode);
-  await page.goto(`${origin}/index.html#w=160&d=305&h=254`);
+  await page.goto(uniformFixtureUrl(`${origin}/index.html#w=168&d=305&h=254`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }));
   await page.waitForFunction(() => (window as unknown as AuditWindow).auditRequests.length === 1);
   return page;
 }
@@ -196,7 +197,7 @@ test("invalid input discards the pending request and cannot revive a stale build
   expect(await page.isDisabled("#dl3mf")).toBe(true);
   expect(await page.isHidden("#results")).toBe(true);
   expect(await page.textContent("#status")).toContain("Check your numbers");
-  await page.fill("#form [name=w]", "160");
+  await page.fill("#form [name=w]", "168");
   await page.waitForSelector("#dl3mf:not([disabled])", { timeout: 90_000 });
   const requests = await page.evaluate(() => (window as unknown as AuditWindow).auditRequests);
   expect(requests.map((request) => request.options!.slope)).toEqual([3, 5]);

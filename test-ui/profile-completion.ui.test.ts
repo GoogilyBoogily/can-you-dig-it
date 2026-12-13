@@ -1,3 +1,4 @@
+import { uniformFixtureUrl } from "./uniform-fixtures";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { chromium, type Browser, type Page } from "playwright";
 import { strToU8, unzipSync, zipSync } from "fflate";
@@ -64,7 +65,7 @@ async function open() {
       };
     };
   });
-  await page.goto(`${address}#${new URLSearchParams({ ...picks, translucent: "off", w: "160", d: "305", h: "254" })}`);
+  await page.goto(uniformFixtureUrl(`${address}#${new URLSearchParams({ ...picks, translucent: "off", w: "168", d: "305", h: "254" })}`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }));
   await ready(page);
   await page.evaluate(() => { (window as unknown as CompletionWindow).holdProfileDebounce = true; });
   return page;
@@ -80,7 +81,7 @@ async function exportedProfile(page: Page) {
   return unzipSync(new Uint8Array(Buffer.concat(chunks)))["Metadata/project_settings.config"];
 }
 
-test("completed translucent selection reaches the URL before a held debounce and survives immediate reload", async () => {
+test("completed translucent selection clears incoming URL presets before a held debounce and survives immediate reload", async () => {
   const page = await open();
   try {
     await page.check("#pickTranslucent");
@@ -90,8 +91,7 @@ test("completed translucent selection reaches the URL before a held debounce and
     expect(completed.label).toContain("translucent");
     expect(completed.storedName).toContain("translucent");
     expect(completed.storedTranslucent).toBe(true);
-    expect(completed.parameters.translucent).toBe("on");
-    expect(completed.parameters.machine).toBe(picks.machine);
+    expect(completed.parameters).toEqual({ machine: null, process: null, filament: null, translucent: null });
     await page.reload(); await ready(page);
     expect(await page.evaluate(() => (window as unknown as CompletionWindow).holdProfileDebounce)).toBe(false);
     expect(await page.isChecked("#pickTranslucent")).toBe(true);
@@ -146,5 +146,54 @@ test("completed unrecognized no-bed import removes old preset URL keys before a 
     expect(await page.inputValue("#pickPrinter")).toBe("");
     expect(await page.textContent("#profileNow")).toContain(filename);
     expect(await exportedProfile(page)).toEqual(importedProfile);
+  } finally { await page.close(); }
+}, 120_000);
+
+test("P3C smooth PEI import survives reload and Share sends only catalogue choices", async () => {
+  const page = await open();
+  const selected = { ...defaultPicks(catalogue, "Bambu Lab P3C 0.4 nozzle"), filament: "Bambu PETG Translucent @BBL P3C" };
+  const stock = composeProfile(catalogue, selected);
+  const smooth = strToU8(JSON.stringify({
+    ...JSON.parse(new TextDecoder().decode(stock)), curr_bed_type: "High Temp Plate", wall_loops: "5",
+    different_settings_to_system: ["wall_loops", "", ""],
+  }, null, 2));
+  try {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.fill("#form [name=w]", "");
+    await page.setInputFiles("#profileIn", {
+      name: "smooth.3mf", mimeType: "model/3mf",
+      buffer: Buffer.from(zipSync({ "Metadata/project_settings.config": smooth })),
+    });
+    await page.waitForFunction(() => document.getElementById("profileNow")!.textContent!.includes("smooth.3mf"));
+    const completed = await page.evaluate(() => (window as unknown as CompletionWindow).captureProfileCompletion());
+    expect(completed.parameters).toEqual({ machine: null, process: null, filament: null, translucent: null });
+    await page.reload(); await ready(page);
+    expect(await exportedProfile(page)).toEqual(smooth);
+    const localUrl = page.url();
+    expect(localUrl).not.toContain("machine=");
+    await page.click("#share");
+    await page.waitForFunction(() => document.getElementById("status")!.textContent!.startsWith("Link copied."));
+    expect(await page.textContent("#status")).toContain("Imported custom settings are not included");
+    const shared = await page.evaluate(() => navigator.clipboard.readText());
+    expect(page.url()).toBe(localUrl);
+    const parameters = new URLSearchParams(new URL(shared).hash.slice(1));
+    expect(parameters.get("machine")).toBe(selected.machine);
+    expect(parameters.get("process")).toBe(selected.process);
+    expect(parameters.get("filament")).toBe(selected.filament);
+    expect(shared).not.toContain("curr_bed_type");
+    expect(shared).not.toContain("wall_loops");
+    await page.reload(); await ready(page);
+    expect(await exportedProfile(page)).toEqual(smooth);
+    const recipient = await browser.newPage();
+    try {
+      await recipient.goto(shared); await ready(recipient);
+      expect(await exportedProfile(recipient)).toEqual(new Uint8Array(stock));
+      await recipient.fill("#form [name=w]", "169");
+      await recipient.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get("w") === "169");
+      expect(new URLSearchParams(new URL(recipient.url()).hash.slice(1)).get("machine")).toBe(selected.machine);
+      await recipient.reload(); await ready(recipient);
+      expect(await recipient.evaluate(() => localStorage.getItem("can-you-dig-it.profile"))).toBeNull();
+      expect(await exportedProfile(recipient)).toEqual(new Uint8Array(stock));
+    } finally { await recipient.close(); }
   } finally { await page.close(); }
 }, 120_000);

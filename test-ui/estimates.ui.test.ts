@@ -1,3 +1,4 @@
+import { uniformFixtureUrl } from "./uniform-fixtures";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { chromium, type Browser } from "playwright";
 import { serveDist } from "../dev";
@@ -26,7 +27,7 @@ test("profile edits during an in-flight build use latest settings without rebuil
         }
       };
     });
-    await page.goto(`http://localhost:${server.port}/index.html#w=160&d=305&h=254`);
+    await page.goto(uniformFixtureUrl(`http://localhost:${server.port}/index.html#w=168&d=305&h=254`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }));
     await page.waitForFunction(() => (window as any).waitingBuild);
     await page.waitForFunction(() => (document.getElementById("pickPrinter") as HTMLSelectElement).options.length > 1);
     await page.selectOption("#pickPrinter", "Bambu Lab P2S");
@@ -44,7 +45,7 @@ test("custom unresolved profiles expose estimate assumptions and actual density"
   try {
     const config = Buffer.from(JSON.stringify({print_settings_id:"unknown custom process",filament_density:["1.04"]})).toString("base64");
     await page.addInitScript((config) => localStorage.setItem("can-you-dig-it.profile",JSON.stringify({v:2,name:"custom",configBase64:config})),config);
-    await page.goto(`http://localhost:${server.port}/index.html#w=160&d=305&h=254`);
+    await page.goto(uniformFixtureUrl(`http://localhost:${server.port}/index.html#w=168&d=305&h=254`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }));
     await page.waitForFunction(() => document.getElementById("summary")?.textContent?.includes("assumed") && !document.getElementById("summary")?.textContent?.includes("recalculating"), null, {timeout:90000});
     const summary = await page.textContent("#summary");
     expect(summary).toContain("sparse_infill_density=6");
@@ -73,7 +74,7 @@ test("settings estimates keep only the in-flight request and latest edit", async
         }
       };
     });
-    await page.goto(`http://localhost:${server.port}/index.html#w=160&d=305&h=254`);
+    await page.goto(uniformFixtureUrl(`http://localhost:${server.port}/index.html#w=168&d=305&h=254`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }));
     await page.waitForSelector("#dl3mf:not([disabled])",{timeout:90000});
     await page.waitForFunction(() => (document.getElementById("pickPrinter") as HTMLSelectElement).options.length > 1);
     await page.selectOption("#pickPrinter","Bambu Lab P2S");

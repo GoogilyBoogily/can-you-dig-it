@@ -1,0 +1,9 @@
+{
+  "baseline": "053d00122ce247254bd734e9d979b3660a7e6592",
+  "source": "git archive of pinned commit; no working-tree imports",
+  "cases": 2774,
+  "sha256": "d89f08ba7e87d146532f2ef4520d844a749e8bcdf5159186d0b38f3e614749bf",
+  "bytes": 5614094,
+  "layouts": 6291,
+  "noFit": 578
+}

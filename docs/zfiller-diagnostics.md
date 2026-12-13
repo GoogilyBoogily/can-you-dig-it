@@ -37,6 +37,41 @@ G-code, stdout/stderr, and `report.json` in `.slice/zfiller-*`. Exit 1 means a
 slicer failure or internal diagnostic was reproduced; exit 0 means neither
 orientation reported errors. No settings are modified by this probe.
 
+## Release comparison, 2026-10-20
+
+The preserved wedge inputs were sliced with installed **02.08.02.61** and the
+official macOS **02.08.04.61 beta**. The beta download matched the release's
+published SHA-256, passed code-signature verification, and ran from a read-only
+mounted disk image without replacing the installed application.
+
+Each orientation ran twice per version, sequentially, with a fresh output and
+slicer data directory. Input 3MF and flattened machine/process/filament JSON
+hashes matched across versions and repetitions. These are the historical
+Standard/PETG Basic reproducer settings, not the later translucent product job.
+
+| Consumer | Unrotated, errors per run | Rotated 90°, errors per run |
+| --- | --- | --- |
+| 02.08.02.61 | 0, 0 | 6, 6 |
+| 02.08.04.61 beta | 0, 0 | 6, 6 |
+
+All eight runs returned process/result codes 0/0, reported no cached objects,
+and emitted one nonempty G-code file with a complete header. The four rotated
+runs still fail strict slicing validation. The beta therefore does not resolve
+this reproducer. The exact 23-plate product job was not retested with the beta.
+
+The emitted configuration blocks agree on every key present in both versions;
+the beta adds 13 keys and omits the stable version's `nozzle_type` key. This is
+an identical-input comparison, not a claim that consumer configuration schemas
+are identical. G-code hashes and motion-command comparisons are retained for
+provenance; they do not establish physical print quality or full equivalence.
+
+Local evidence is retained in
+`.slice/zfiller-investigation-20261020/release-comparison/`, including commands,
+input and executable hashes, logs, result files, G-code, signature checks,
+`report.json`, and configuration/motion comparisons. These ignored artifacts
+are not included in a source-only clone. No geometry, printing presets, or
+diagnostic acceptance rules were changed.
+
 ## What the slicer is doing
 
 In [`detect_floating_line`](https://github.com/bambulab/BambuStudio/blob/v02.08.02.61/src/libslic3r/Fill/FillFloatingConcentric.cpp#L389-L494),
@@ -58,7 +93,8 @@ first chain; Release builds cannot rely on that assertion. A proper upstream
 fix needs to preserve line order/segment identity through coincident clipping
 and verify continuity and widths, rather than merely suppressing the log.
 The floating-concentric source in **2.8.4.57 beta** was byte-identical to this
-version when checked; that beta binary was not tested.
+version when checked. The separate **02.08.04.61** macOS beta binary comparison
+above still reproduced the diagnostic.
 
 ## Product cases and toolpath checks
 

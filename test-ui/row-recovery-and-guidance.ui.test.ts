@@ -60,7 +60,10 @@ test("manual mode round trips retain sharing while incoming legacy links reset i
       await page.goto(`${address}#${incoming}`); await ready(page);
       expect(await page.locator('[name="shareWalls"]').isChecked()).toBe(false);
     }
-    await page.goto(`${address}#w=600&d=400&h=500&cascade=off`); await ready(page);
+    await page.goto(`${address}#w=600&d=400&h=500&cascade=off`);
+    await page.waitForSelector("#confirmUniform:not([hidden])");
+    expect(await page.isDisabled("#dl3mf")).toBe(true);
+    await page.click("#confirmUniform"); await ready(page);
     await page.selectOption("#buildMode", "mixed");
     expect(await page.locator('[name="shareWalls"]').isChecked()).toBe(false);
   } finally { await page.close(); }

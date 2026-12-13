@@ -136,12 +136,25 @@ try {
       <div role="status" aria-live="polite" aria-atomic="true"><p class="warn" id="setupVolumeWarning" hidden></p></div>
     </fieldset>
 
+    <section id="uniformRequest" class="uniform-request" aria-labelledby="uniformRequestHeading" hidden>
+      <h2 id="uniformRequestHeading" tabindex="-1">Your requested arrangement</h2>
+      <p id="uniformRequestDetails" role="status" aria-live="polite"></p>
+      <p id="uniformRequestContext" class="hint" hidden></p>
+      <p id="uniformCurrentContext" class="hint" hidden></p>
+      <p id="uniformRequestEdits" class="warn" hidden>Changes are local and are not in the original link yet.</p>
+      <div class="row">
+        <button type="button" id="confirmUniform" hidden>Use this recovered arrangement</button>
+        <button type="button" id="retryUniform" hidden>Restore original design and retry</button>
+        <button type="button" id="automaticUniform">Use automatic recommendations</button>
+      </div>
+    </section>
     <section class="layouts" id="layouts" aria-live="polite"></section>
     <h2 id="optionsLegend">Customize</h2>
     <details class="option-group" id="feedingOptions"><summary>Feeding and loading<span class="option-state" id="feedingSummary"></span></summary>
       <label class="check" id="sharedCascade"><input name="cascade" type="checkbox" checked> Include auto-feed layouts</label>
       <label class="check" id="sharedCover"><input name="cover" type="checkbox" checked> Cover plate on the top tier</label>
-      <label class="check" id="sharedRearLoad"><input name="rearLoad" type="checkbox"> Load from the back</label>
+      <label class="check" id="sharedRearLoad"><input name="rearLoad" type="checkbox" aria-describedby="rearLoadHint"> Load from the back</label>
+      <p class="hint" id="rearLoadHint">Auto-feed rear loading needs an odd count of at least three tiers and Join on top set to Nothing.</p>
       <div class="pair" id="sharedSlope">
         <label>Deck slope <input name="slope" type="number" min="0" max="10" step="0.5" value="3"><span>°</span></label>
         <span class="hint">3° is intended to help cans roll forward. Lower slopes make shorter tiers; printed friction still needs testing.</span>
@@ -235,6 +248,14 @@ try {
     <h2 id="previewHeading" tabindex="-1">Preview</h2>
     <div class="viewer" id="viewer" role="tabpanel" aria-label="Organizer preview"><p class="viewer-message" id="viewerMessage" role="status" hidden></p></div>
     <div class="stagebar">
+      <section id="canAssignments" aria-label="Measured cans for 3MF">
+        <h3>Measured cans for 3MF</h3>
+        <label>Physical target <select id="canAssignmentTarget"></select></label>
+        <button type="button" id="canAssign">Assign selected profile</button>
+        <p id="canAssignmentStatus" role="status" aria-live="polite"></p>
+        <ul id="canAssignmentList" hidden></ul>
+      </section>
+      <button type="button" id="inspectFileOpen">Inspect a 3MF file</button>
       <label class="part-search">Find a part <input type="search" id="partSearch" placeholder="Name or part ID"></label>
       <div class="tabs" id="tabs" role="tablist" aria-label="Assembly and parts"></div>
       <details class="part-identifiers"><summary>Selected part ID</summary><p id="partIdentifier">Assembly</p></details>
@@ -262,6 +283,40 @@ try {
     </div>
   </aside>
 </main>
+
+
+<dialog id="fileInspection" class="file-inspection" aria-labelledby="fileInspectionHeading">
+  <header><h2 id="fileInspectionHeading">Inspect a saved 3MF</h2><button type="button" id="fileInspectionClose">Return to design</button></header>
+  <p>This inspection is read-only. Your design and print settings stay in the configurator.</p>
+  <label>Choose a 3MF file <input id="inspectionFile" type="file" accept=".3mf"></label>
+  <p id="inspectionFileStatus" role="status" aria-live="polite">Choose a file to inspect its geometry.</p>
+  <button type="button" id="inspectionFileFallback" hidden>Try print layout only</button>
+  <section id="inspectionFileContent" hidden aria-label="Imported file inspection">
+    <h3 id="inspectionFileName"></h3>
+    <p id="inspectionFileScope"></p>
+    <details class="import-file-details" id="inspectionReport">
+      <summary>Geometry checks and unverified items</summary>
+      <p>Raw spans use all stored vertices and the form values at file load. Shelf side gaps, headroom, print margins and the file’s printer profile are excluded.</p>
+      <p id="inspectionShelfCheck"></p>
+      <p id="inspectionBedCheck"></p>
+      <p id="inspectionAllowance"></p>
+      <p id="inspectionCanCheck"></p>
+      <div id="inspectionFindings" role="status" aria-live="polite"></div>
+      <p>Sweeps use the recorded paths and full sideways play of one cylinder in an otherwise empty lane. Touching surfaces can pass. These checks do not measure free space, skew, gravity feed, joint retention, hand access or printed layer support.</p>
+    </details>
+    <section id="inspectionMeasuredCans" hidden><h3>Recorded measured cans</h3><ul></ul></section>
+    <label>File view <select id="inspectionFileView"></select></label>
+    <details class="import-file-details"><summary id="inspectionFileDetailsSummary">File details</summary>
+      <div id="inspectionFileMarks" hidden aria-label="Recorded base marks"></div><p id="inspectionFileScopeDetails"></p><p id="inspectionFileInventory"></p><p id="inspectionFileBounds"></p>
+    </details>
+    <div class="import-stage">
+      <div id="importViewer" class="viewer" role="region" aria-label="Imported 3MF geometry"></div>
+      <div class="stagebar"></div>
+    </div>
+    <label id="inspectionFileExplode" hidden>Pull imported assembly apart <input type="range" min="0" max="1" step="0.01" value="0"></label>
+    <p id="inspectionFileCoverage"></p>
+  </section>
+</dialog>
 
 <footer class="foot">
   <details><summary>Assembly and printed-fit guidance</summary>

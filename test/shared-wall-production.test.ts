@@ -23,7 +23,7 @@ import { mixedAssemblyPlacements,mixedAssemblyCans,mixedPartManifest } from '../
 import { buildMixedGeometry } from '../src/mixed-geometry';
 import { meshDataOf,packPlan } from '../src/export';
 import { stand } from '../src/features/pose';
-import { laneOf,buildCover } from '../src/geometry';
+import { laneOf } from '../src/geometry';
 import type { Manifold } from 'manifold-3d';
 
 function requestFor(configuration:{fit?:number;design?:'standard'|'minimal';pattern?:typeof DEFAULTS.pattern;depth?:number;tiers?:number;cascade?:boolean;count?:number;cover?:boolean;rearLoad?:boolean;stackable?:boolean;wall?:number;slope?:number;lipGap?:number;canDiameter?:number;widths?:number[]}): MixedBuildRequest {
@@ -141,33 +141,22 @@ for(const fit of [-.2,0,.3])test(`production shared fit ${fit}: actual neutral i
   }
 }));
 
-for(const depth of [640,900])test(`production shared depth${depth}: vertical loading clears the actual common fingers and preserves inherited corner clearance`,()=>geo.arena(()=>{
+for(const depth of [640,900])test(`production shared depth${depth}: full-cylinder vertical loading clears the entire axial-play interval`,()=>geo.arena(()=>{
   const scene=sceneOf(requestFor({depth,tiers:6,cascade:true})),{layout,parts}=scene;
   expect(layout.boundaries!.some(boundary=>boundary.kind==='shared')).toBe(true);
-  const descriptors=new Map(mixedPartManifest(layout).map(part=>[part.name,part.source]));
   for(const stack of layout.stacks) {
     const lane=laneOf(stack.options,stack.derived,'top'),sign=-1,localX=lane.xe-(stack.options.canD+8)/2;
     const worldX=stack.origin[0]+sign*localX;
     const restingZ=tierElevation(layout,stack.index,stack.options.tiers-1)+K.deckLo+(localX-lane.xd)*stack.derived.tan+stack.options.canD/2*Math.hypot(1,stack.derived.tan);
-    const cylinder=geo.cyl(stack.options.canD/2,stack.options.canL,0,0,-stack.options.canL/2).rotate([90,0,0]);
-    for(const axial of [-stack.options.clearance/2,-stack.options.clearance/4,0,stack.options.clearance/4,stack.options.clearance/2]) {
-      const bottom=cylinder.translate([worldX,stack.origin[1]+axial,restingZ]);
-      const swept=geo.hull([bottom,bottom.translate([0,0,3*stack.options.canD])]);
-      for(const part of parts) {
-        const source=descriptors.get(part.name)!;
-        if(source.kind==='stack'&&source.stackIndex===stack.index&&source.source.kind==='cover') {
-          // Full-cylinder cans at maximum axial play already touch the legacy
-          // rounded window corners. New sharing material must add zero contact.
-          if(Math.abs(axial)===stack.options.clearance/2) {
-            const baseline=geo.union(buildCover(geo,stack.options,stack.derived,sharedWallCoverThickness(stack.options)));
-            const baselinePlaced=baseline.rotate([0,0,180]).translate([stack.origin[0],stack.origin[1],tierElevation(layout,stack.index,stack.options.tiers)]);
-            expect(overlap(swept,geo.diff(part.mesh,[baselinePlaced])),`no new corner obstruction ${part.name}/${axial}`).toBeLessThan(1e-5);
-            continue;
-          }
-        }
-        expect(overlap(swept,part.mesh),`load window ${stack.index}/${part.name}/${axial}`).toBeLessThan(1e-5);
-      }
-    }
+    // Circumscribed faces enclose the entered diameter. Cardinal/floor tangent
+    // faces avoid an inscribed-cylinder blind spot or a false floor collision.
+    const segments=360,radius=stack.options.canD/2/Math.cos(Math.PI/segments);
+    const cylinder=geo.cyl(radius,stack.options.canL,0,0,-stack.options.canL/2,segments)
+      .rotate([0,0,180/segments]).rotate([90,0,0]);
+    const swept=geo.hull([-stack.options.clearance/2,stack.options.clearance/2].flatMap(axial=>
+      [0,3*stack.options.canD].map(vertical=>cylinder.translate([worldX,stack.origin[1]+axial,restingZ+vertical]))));
+    for(const part of parts)
+      expect(overlap(swept,part.mesh),`full-cylinder load window ${stack.index}/${part.name}`).toBeLessThan(1e-5);
   }
 }));
 

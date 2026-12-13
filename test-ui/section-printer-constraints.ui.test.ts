@@ -50,7 +50,9 @@ for (const mode of ["mixed", "uniform"]) test(`${mode} profile changes replan se
     const hash = new URLSearchParams({ w: mode === "mixed" ? "500" : "260", d: "710", h: "110", front: "0",
       canD: "66", canL: "230", bedX: "256", bedY: "256", bedZ: "256", left: "none", right: "none",
       cascade: "off", cover: "on", slope: "0", ...(mode === "mixed" ? { v: "3", mode: "mixed", stacks: JSON.stringify(mixedRows) } : {}) });
-    await page.goto(`${address}#${hash}`); await ready(page);
+    await page.goto(`${address}#${hash}`);
+    if (mode === "uniform") await page.click("#automaticUniform");
+    await ready(page);
     const prefix = mode === "mixed" ? "Stack 1 · Lane Deck" : "Lane Deck";
     const third = page.getByRole("tab", { name: `${prefix} Section 3`, exact: true });
     const fourth = page.getByRole("tab", { name: `${prefix} Section 4`, exact: true });

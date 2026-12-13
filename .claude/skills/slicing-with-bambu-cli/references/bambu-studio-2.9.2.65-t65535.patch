@@ -1,0 +1,81 @@
+diff --git a/src/libslic3r/GCode/GCodeProcessor.cpp b/src/libslic3r/GCode/GCodeProcessor.cpp
+index e07b90d..7bb469f 100644
+--- a/src/libslic3r/GCode/GCodeProcessor.cpp
++++ b/src/libslic3r/GCode/GCodeProcessor.cpp
+@@ -6,6 +6,7 @@
+ #include "GCodeProcessor.hpp"
+ 
+ #include <boost/algorithm/string/predicate.hpp>
++#include <boost/algorithm/string/trim.hpp>
+ #include <boost/algorithm/string/split.hpp>
+ #include <boost/spirit/include/qi_int.hpp>
+ #include <boost/nowide/fstream.hpp>
+@@ -1967,6 +1968,7 @@ bool GCodeProcessor::check_multi_extruder_gcode_valid(const int
+ void GCodeProcessor::apply_config(const PrintConfig& config)
+ {
+     m_parser.apply_config(config);
++    m_ams_pullback = boost::starts_with(config.printer_model.value, "Bambu Lab ") ? AmsPullback::Ready : AmsPullback::Unavailable;
+ 
+     m_flavor = config.gcode_flavor;
+ 
+@@ -2119,6 +2121,8 @@ void GCodeProcessor::apply_config(const PrintConfig& config)
+ void GCodeProcessor::apply_config(const DynamicPrintConfig& config)
+ {
+     m_parser.apply_config(config);
++    const auto* model = config.option<ConfigOptionString>("printer_model");
++    m_ams_pullback = model && boost::starts_with(model->value, "Bambu Lab ") ? AmsPullback::Ready : AmsPullback::Unavailable;
+ 
+     //BBS
+     const ConfigOptionFloatsNullable* nozzle_volume = config.option<ConfigOptionFloatsNullable>("nozzle_volume");
+@@ -2583,6 +2587,7 @@ void GCodeProcessor::enable_stealth_time_estimator(bool enabled)
+ 
+ void GCodeProcessor::reset()
+ {
++    m_ams_pullback = AmsPullback::Unavailable;
+     m_units = EUnits::Millimeters;
+     m_global_positioning_type = EPositioningType::Absolute;
+     m_e_local_positioning_type = EPositioningType::Absolute;
+@@ -2705,6 +2710,7 @@ DynamicConfig GCodeProcessor::export_config_for_render() const
+ // throws CanceledException through print->throw_if_canceled() (sent by the caller as callback).
+ void GCodeProcessor::process_file(const std::string& filename, std::function<void()> cancel_callback)
+ {
++    m_ams_pullback = AmsPullback::Unavailable;
+     CNumericLocalesSetter locales_setter;
+ 
+ #if ENABLE_GCODE_VIEWER_STATISTICS
+@@ -3136,6 +3142,22 @@ void GCodeProcessor::process_gcode_line(const GCodeReader::GCodeLine& line, bool
+     m_start_position = m_end_position;
+ 
+     const std::string_view cmd = line.cmd();
++    if (!cmd.empty() && m_ams_pullback != AmsPullback::Unavailable &&
++        (m_flavor == gcfMarlinLegacy || m_flavor == gcfMarlinFirmware)) {
++        const bool awaiting_tool = m_ams_pullback == AmsPullback::AwaitingTool;
++        m_ams_pullback = AmsPullback::Ready;
++        if (cmd == "M620" || (awaiting_tool && cmd == "T65535")) {
++            const auto& raw = line.raw();
++            const size_t start = cmd.data() + cmd.size() - raw.data();
++            auto arguments = raw.substr(start, raw.find(';', start) - start);
++            boost::trim(arguments);
++            // The Bambu AMS pull-back sequence selects no printable filament.
++            if (cmd == "M620" && arguments == "S65535")
++                m_ams_pullback = AmsPullback::AwaitingTool;
++            else if (cmd == "T65535" && arguments.empty())
++                return;
++        }
++    }
+     //OrcaSlicer
+     if (m_flavor == gcfKlipper)
+     {
+diff --git a/src/libslic3r/GCode/GCodeProcessor.hpp b/src/libslic3r/GCode/GCodeProcessor.hpp
+index 968e2e9..b4c8b44 100644
+--- a/src/libslic3r/GCode/GCodeProcessor.hpp
++++ b/src/libslic3r/GCode/GCodeProcessor.hpp
+@@ -1184,6 +1184,8 @@ namespace Slic3r {
+         EPositioningType m_e_local_positioning_type;
+         std::vector<Vec3f> m_extruder_offsets;
+         GCodeFlavor m_flavor;
++        enum class AmsPullback { Unavailable, Ready, AwaitingTool };
++        AmsPullback m_ams_pullback = AmsPullback::Unavailable;
+         std::vector<float> m_nozzle_volume;
+         AxisCoords m_start_position; // mm
+         AxisCoords m_end_position; // mm

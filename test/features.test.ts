@@ -114,7 +114,7 @@ test("the lip tab, stood up, snaps into its pocket's flare", () => {
   for (const clearance of [K.cl, K.cl + 0.3]) {
     const len = K.deckLo;
     const lip = lipSnap(geo, len, clearance);
-    const tab = stand(lip.tab, lipPose(-K.lipInset + K.lipTabT / 2, 0)); // pose puts the pocket's near edge at x = 0 here
+    const tab = stand(lip.tab, { rotate: [0, 90, 0], translate: [0, 0, len] }); // canonical snap frame; product lip now prints reversed
     const pocket = geo.union([lipPocket(geo, clearance, 40, 10), lip.flare]).translate([K.lipTabT / 2, 0, 0]);
     expect(geo.isect(tab, pocket).volume()).toBeCloseTo(tab.volume(), 3);
     expect(tab.boundingBox().min[2]).toBeCloseTo(0, 6); // flush with the deck's underside

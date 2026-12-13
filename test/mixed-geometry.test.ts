@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { strFromU8, unzipSync } from "fflate";
-import { DEFAULTS, type MixedBuildRequest, type Options } from "../src/model";
+import { DEFAULTS, K, type MixedBuildRequest, type Options } from "../src/model";
 import { resolveMixedBuild } from "../src/solver";
 import { mixedAssemblyCans, mixedAssemblyPlacements, mixedPartManifest, partManifest } from "../src/assembly";
 import { buildAll, partList, solve } from "../src/geometry";
@@ -202,7 +202,12 @@ for (const fit of [-0.2,0,0.3]) {
     expect(manifest.filter(({source}) => source.kind === "stack" && source.stackIndex === 1 && source.source.plate === "end-wall").map(({source}) => source.kind === "stack" && source.source.laneRole)).toEqual(["bottom","mid"]);
 
     const firstDeck = manifest.find(({source}) => source.kind === "stack" && source.stackIndex === 0 && source.source.plate === "deck")!;
-    expect(catalogue.get(firstDeck.name)!.boundingBox().max[2]).toBeCloseTo(4,7);
+    const flatDeck = catalogue.get(firstDeck.name)!;
+    // The centre section retains the level 4 mm deck; only the front lip guards rise above it.
+    const centreSection = geo.isect(flatDeck,geo.box(1,layout.stacks[0].derived.IW + 40,100,0,0,50));
+    expect(centreSection.isEmpty()).toBe(false);
+    expect(centreSection.boundingBox().max[2]).toBeCloseTo(4,7);
+    expect(flatDeck.boundingBox().max[2]).toBeCloseTo(K.lipGuardHeight,7);
     const slopingDeck = manifest.find(({source}) => source.kind === "stack" && source.stackIndex === 1 && source.source.laneRole === "bottom" && source.source.plate === "deck" && source.source.half === "rear")!;
     expect(catalogue.get(slopingDeck.name)!.boundingBox().max[2]).toBeCloseTo(4 + 291 * Math.tan(3 * Math.PI / 180),6);
     const middleDecks = standing.filter(({source}) => source.kind === "stack" && source.stackIndex === 1 && source.source.laneRole === "mid" && source.source.plate === "deck");

@@ -171,19 +171,27 @@ describe("joins on the left and right", () => {
     expect(unique(deckParts(o))).toEqual({ "lane-top-deck": 2 });
   });
 
-  // The solver charges every outer tongue: gangReach past the wall less the gap a pitch
-  // already holds. A lone lane with the default left tongue needs 14 mm more shelf.
-  test("the row's width charges 14 mm per outer tongue", () => {
+  // The physical row includes walls, gaps between lanes, and only scheduled outer tongues.
+  test("the row's width includes actual outer tongues beyond its walls and inter-lane gaps", () => {
     for (const [left, right, tongues] of [["none", "none", 0], ["tongue", "socket", 1], ["tongue", "tongue", 2], ["socket", "socket", 0]] as [Side, Side, number][]) {
       const base: Options = { ...DEFAULTS, left, right };
       for (const layout of fitSpace({ w: 300, d: 520, h: 240, front: 0 }, base, { cascade: true })) {
-        const pitch = layout.derived.gangPitch;
-        expect(layout.footprint[0], `${left}/${right}`).toBeCloseTo(layout.options.lanesWide * pitch + tongues * (gangReach(base) - K.gangGap), 6);
+        const options = layout.options, derived = layout.derived;
+        const scheduled = laneOf(options, derived, "top").tongues.length > 0
+          || options.cascade && laneOf(options, derived, "bottom").tongues.length > 0;
+        const width = options.lanesWide * derived.OW + (options.lanesWide - 1) * K.gangGap
+          + (scheduled ? tongues * gangReach(options) : 0);
+        expect(layout.footprint[0], `${left}/${right}`).toBeCloseTo(width, 6);
       }
     }
-    // a shelf one lane wide: the stub has to fit beside it too
     const lone = (left: Side) => fitSpace({ w: 152, d: 520, h: 240, front: 0 }, { ...DEFAULTS, left, right: "socket" }, { cascade: true });
     expect(lone("none").length).toBeGreaterThan(0);
-    expect(lone("tongue")).toEqual([]);
+    const short = lone("tongue");
+    expect(short.length).toBeGreaterThan(0);
+    for (const layout of short) {
+      expect(laneOf(layout.options, layout.derived, "top").tongues).toEqual([]);
+      if (layout.options.cascade) expect(laneOf(layout.options, layout.derived, "bottom").tongues).toEqual([]);
+      expect(layout.footprint[0] + 8).toBeLessThanOrEqual(152);
+    }
   });
 });

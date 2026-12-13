@@ -499,11 +499,13 @@ test("incoming mixed and legacy links reset their modes; malformed versions neve
   try {
     await page.goto(link()); await ready(page);
     await setStackDepth(page, 0, "230");
-    await page.evaluate(() => { location.hash = "w=160&d=305&h=254&cascade=off"; });
+    await page.evaluate(() => { location.hash = "w=168&d=305&h=254&cascade=off"; });
     await page.waitForFunction(() => (document.getElementById("buildMode") as HTMLSelectElement).value === "uniform");
-    expect(await page.inputValue('#form [name="w"]')).toBe("160");
+    expect(await page.inputValue('#form [name="w"]')).toBe("168");
     expect(await page.isHidden("#mixedEditor")).toBe(true);
-    await ready(page);
+    await page.waitForSelector("#confirmUniform:not([hidden])");
+    expect(await page.isDisabled("#dl3mf")).toBe(true);
+    await page.click("#confirmUniform"); await ready(page);
     await page.evaluate(() => { location.hash = "v=9&mode=mixed&stacks=[]"; });
     await page.waitForFunction(() => document.getElementById("status")!.textContent!.includes("unsupported version"));
     expect(await page.isDisabled("#dl3mf")).toBe(true); expect(await page.isHidden("#results")).toBe(true);

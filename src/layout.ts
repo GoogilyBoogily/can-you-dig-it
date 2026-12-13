@@ -6,6 +6,9 @@ import { MIXED_CONNECTION, mixedConnectionHeight } from "./features/mixed-connec
 export const tierRole = (o: Options, t: number): LaneRole =>
   !o.cascade ? "top" : t === 0 ? "bottom" : t === o.tiers - 1 ? "top" : "mid";
 
+/** A flat lane has a front lip at every level; a cascade only on its bottom. */
+export const laneHasLip = (options: Options, role: LaneRole) => !options.cascade || role === "bottom";
+
 /** The tier cans slide into from the shelf's back, or -1: the only tier, or the top of a
  *  stack (a cascade's lower tiers fill through it; a flat stack's still load from the
  *  front). It has no end wall - a can fills the tier

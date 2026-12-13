@@ -1,0 +1,741 @@
+{
+  "revision": "053d00122ce247254bd734e9d979b3660a7e6592",
+  "definitions": [
+    {
+      "file": "src/model.ts",
+      "names": [
+        "Design"
+      ],
+      "runtime": false,
+      "lines": 1,
+      "sha256": "d1f4faa27e8278fc4b83dc7d42161d273f1e63052d08e7145a97d129b1e198e5"
+    },
+    {
+      "file": "src/model.ts",
+      "names": [
+        "DESIGNS"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "94f85b4877d867fd879899c77cc480037fc6c43fcd5d70d8a5f1549291959e16"
+    },
+    {
+      "file": "src/model.ts",
+      "names": [
+        "Pattern"
+      ],
+      "runtime": false,
+      "lines": 1,
+      "sha256": "2ea1be2e70724c5acdfe83f8bb447eb8bb0d3981459cf4f8a200655436eae488"
+    },
+    {
+      "file": "src/model.ts",
+      "names": [
+        "PATTERNS"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "881b823b24668a2e2a6c83993e5ca7cbcb224f33f795159e2183199bdaaa948a"
+    },
+    {
+      "file": "src/model.ts",
+      "names": [
+        "Base"
+      ],
+      "runtime": false,
+      "lines": 1,
+      "sha256": "b2b94bece1ae4fa4edd590efa7187af064ca6d764cdca942f71a7417bf0a58d5"
+    },
+    {
+      "file": "src/model.ts",
+      "names": [
+        "BASES"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "db26b0de048c2f5805e9113e746e3346af92700306d9785bda999d369d5570e9"
+    },
+    {
+      "file": "src/model.ts",
+      "names": [
+        "Across"
+      ],
+      "runtime": false,
+      "lines": 1,
+      "sha256": "00202a0fff0a8ed7957ecd97a04982ac1053f92dec8b0844cb8e77c592e869ef"
+    },
+    {
+      "file": "src/model.ts",
+      "names": [
+        "Along"
+      ],
+      "runtime": false,
+      "lines": 1,
+      "sha256": "2382ab7acbd36399b6507c51206f642e1620ef711660e54ba5aad05927949996"
+    },
+    {
+      "file": "src/model.ts",
+      "names": [
+        "ACROSS"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "839cee209a9d1c07179182b7568edf41a40b391e3822c4e79b13d9b3b83e1054"
+    },
+    {
+      "file": "src/model.ts",
+      "names": [
+        "ALONG"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "aabcd9c6494023257c438bacae79da53fa1c2e7f4b9163df442a2537f25bc2c8"
+    },
+    {
+      "file": "src/model.ts",
+      "names": [
+        "Side"
+      ],
+      "runtime": false,
+      "lines": 1,
+      "sha256": "ce56304a5736b18bf77bbd7fb1b06362cceb86e0b631294c9028ca56a815e3f7"
+    },
+    {
+      "file": "src/model.ts",
+      "names": [
+        "SIDES"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "3a518449719c60bbc7b55f7dd448c58e05fba0e4768b45fb8331db5dd474f259"
+    },
+    {
+      "file": "src/model.ts",
+      "names": [
+        "Options"
+      ],
+      "runtime": false,
+      "lines": 29,
+      "sha256": "559a48b434400261bc621b02bb3a512bf4ff57a077263bda3f3dc60036731033"
+    },
+    {
+      "file": "src/model.ts",
+      "names": [
+        "DEFAULTS"
+      ],
+      "runtime": true,
+      "lines": 5,
+      "sha256": "c5b4daa12e7ddd0410835ede9225be6b186cc7b239396025a1daa83e202ca140"
+    },
+    {
+      "file": "src/model.ts",
+      "names": [
+        "K"
+      ],
+      "runtime": true,
+      "lines": 48,
+      "sha256": "94770e0755e4531796aed92dca7833b7a15cfac68e7fe682afd1b027adb1849e"
+    },
+    {
+      "file": "src/model.ts",
+      "names": [
+        "baseHeight"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "e9ac91d7463cc5eff1b9af3021472be9e2e0169758f4eaefe3a09c5df6df1471"
+    },
+    {
+      "file": "src/model.ts",
+      "names": [
+        "gridCells"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "3b82d03093d07acebaf1316bb1655ab64bd98ad296382855f40dbf2371f21551"
+    },
+    {
+      "file": "src/model.ts",
+      "names": [
+        "gridSpan"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "17cdde0d6bcd7abf3532312b4c2ab10fe2e85b86e3ae20812f483e82f5620913"
+    },
+    {
+      "file": "src/model.ts",
+      "names": [
+        "Derived"
+      ],
+      "runtime": false,
+      "lines": 14,
+      "sha256": "84928b8472cb5e6c3dda3e35b054248285dc9ba15d5a51c3f2c48bab603e4dec"
+    },
+    {
+      "file": "src/model.ts",
+      "names": [
+        "LaneRole"
+      ],
+      "runtime": false,
+      "lines": 1,
+      "sha256": "e0f8234538c21dcff581957ef72e9f32b8b5f6067999a8f5bd0e6076760fbdfe"
+    },
+    {
+      "file": "src/solver.ts",
+      "names": [
+        "Space"
+      ],
+      "runtime": false,
+      "lines": 1,
+      "sha256": "fd873e8fa3ad7c6e1c16b612b854d563bb5325a81f5b18ac7abc2a4d00e48385"
+    },
+    {
+      "file": "src/solver.ts",
+      "names": [
+        "Layout"
+      ],
+      "runtime": false,
+      "lines": 9,
+      "sha256": "2ae5faaab806aa3ab35f35649e482c2d16b636c248ef0ec25658235a7a64cec2"
+    },
+    {
+      "file": "src/solver.ts",
+      "names": [
+        "Style"
+      ],
+      "runtime": false,
+      "lines": 1,
+      "sha256": "ab742439e555507965ff50809a51bd9cbe6e256ab7f7bbca4452cbe159d21e97"
+    },
+    {
+      "file": "src/solver.ts",
+      "names": [
+        "SIDE_GAP"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "7fc52c103d4efd74dcda5d88a4d2f4b425214e6e4bcf64e59526aa0887847886"
+    },
+    {
+      "file": "src/solver.ts",
+      "names": [
+        "topAllowance"
+      ],
+      "runtime": true,
+      "lines": 3,
+      "sha256": "4f083505f3cf6afff227f95095d77445bbd2176b12d53440b0f650782f97cb78"
+    },
+    {
+      "file": "src/solver.ts",
+      "names": [
+        "fitSpace"
+      ],
+      "runtime": true,
+      "lines": 21,
+      "sha256": "b3c8c6eb0a83b4b5a39bae966d56a3d41572c72771952961e62cf2a5e4aee66c"
+    },
+    {
+      "file": "src/solver.ts",
+      "names": [
+        "rowWidth"
+      ],
+      "runtime": true,
+      "lines": 3,
+      "sha256": "08b96df3f5f439c37c045e4ef4b2b2c5dde3060b1966495bfe4aee85e42a1c95"
+    },
+    {
+      "file": "src/solver.ts",
+      "names": [
+        "lanesAcross"
+      ],
+      "runtime": true,
+      "lines": 12,
+      "sha256": "7b44a9422fafa6c000d664938307aaf358e43ca24db6dad4e605b2a145692fd1"
+    },
+    {
+      "file": "src/solver.ts",
+      "names": [
+        "candidateLengths"
+      ],
+      "runtime": true,
+      "lines": 15,
+      "sha256": "375a97e2fa78b874e4e760b7051f92ada4a7ce081662e8636b720ae5f00ff4d5"
+    },
+    {
+      "file": "src/solver.ts",
+      "names": [
+        "layoutFor"
+      ],
+      "runtime": true,
+      "lines": 33,
+      "sha256": "1b20fefd43c20ea7949505dba1cd0173d20cfaf08e577769c199d73dff22159d"
+    },
+    {
+      "file": "src/solver.ts",
+      "names": [
+        "rank"
+      ],
+      "runtime": true,
+      "lines": 4,
+      "sha256": "6e2f59a444eb6a70dd14338b63dda2760d6490387c81462ff2149a0108c9c4db"
+    },
+    {
+      "file": "src/geometry.ts",
+      "names": [
+        "tabIn"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "13b6fcfcdb1cf84cbd3903a82c3d4c9ea88d9c73359b513bdf7591b17de71426"
+    },
+    {
+      "file": "src/geometry.ts",
+      "names": [
+        "tabClear"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "446133f6b9371be819793d16f24ab15ac8bea659c73f1c0e380a9778a1e1b3d7"
+    },
+    {
+      "file": "src/geometry.ts",
+      "names": [
+        "pinIn"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "7a1b1e546222ab01a87a711f08a4d4f5968ee5860a4d39a1794e818d79275a7a"
+    },
+    {
+      "file": "src/geometry.ts",
+      "names": [
+        "pinKeepOut"
+      ],
+      "runtime": true,
+      "lines": 2,
+      "sha256": "1f0dbb106767117f89f43593715d3a626a007778cb90499936b3fc16fd0f7d5d"
+    },
+    {
+      "file": "src/geometry.ts",
+      "names": [
+        "fieldBottom"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "86131c996322a13c002f8959a9147e9225d47b4dffb2b5c6f5874f4cfa328e45"
+    },
+    {
+      "file": "src/geometry.ts",
+      "names": [
+        "insetFor"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "e3251ba1b3d34d4c1e330f0df3769b61a2b25e561ea94818698deb7417c0ce82"
+    },
+    {
+      "file": "src/geometry.ts",
+      "names": [
+        "alignSpan"
+      ],
+      "runtime": true,
+      "lines": 5,
+      "sha256": "1ab68a605042b8466ac8d2da74db09aad0487ac7629c4f80d15741c29ed2393d"
+    },
+    {
+      "file": "src/geometry.ts",
+      "names": [
+        "solve"
+      ],
+      "runtime": true,
+      "lines": 82,
+      "sha256": "03b003c30c983e9ecf377c9972d9cade2f820c4f0dc2da10ee4a8097aed62d4c"
+    },
+    {
+      "file": "src/geometry.ts",
+      "names": [
+        "sectionCapacity"
+      ],
+      "runtime": true,
+      "lines": 25,
+      "sha256": "4072e8397b003eec2c90d6015ddb2e514285f4906da5180b6d43160810482358"
+    },
+    {
+      "file": "src/geometry.ts",
+      "names": [
+        "sectionSpan"
+      ],
+      "runtime": true,
+      "lines": 6,
+      "sha256": "37809c10762606398a6a3041eed648098e0052b4d01f6796caaafd8c62dd12b0"
+    },
+    {
+      "file": "src/geometry.ts",
+      "names": [
+        "planSections"
+      ],
+      "runtime": true,
+      "lines": 34,
+      "sha256": "6dd1a09f8d5e54c8a50531c7a0c3d371e4041d9898ba9b10b54dfa2f9f5e5532"
+    },
+    {
+      "file": "src/geometry.ts",
+      "names": [
+        "sharedPrintSeamRanges"
+      ],
+      "runtime": true,
+      "lines": 21,
+      "sha256": "06e7052333ee307affde8ecdbc7a8a2b9696ec21f7508a2d63d9fe3c450495de"
+    },
+    {
+      "file": "src/geometry.ts",
+      "names": [
+        "laneLengthFor"
+      ],
+      "runtime": true,
+      "lines": 3,
+      "sha256": "cef9a5e79199afdf5d969eed97a5d184b2bb30939046cf190a861f31b7736462"
+    },
+    {
+      "file": "src/geometry.ts",
+      "names": [
+        "check"
+      ],
+      "runtime": true,
+      "lines": 45,
+      "sha256": "ec9b8bede2ee3218df586f99b8282f75e36b2390765c3487868881c669a26b06"
+    },
+    {
+      "file": "src/geometry.ts",
+      "names": [
+        "Lane"
+      ],
+      "runtime": false,
+      "lines": 11,
+      "sha256": "3618029be2da057020e7e99820b3d94e2edfbbf49189fc7a187dca66ec93db35"
+    },
+    {
+      "file": "src/geometry.ts",
+      "names": [
+        "round1"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "61efb6ed4cb701dc56739e0b46c778bceb0b66773776d5b9f72be60fb80f0294"
+    },
+    {
+      "file": "src/geometry.ts",
+      "names": [
+        "tonguesOf"
+      ],
+      "runtime": true,
+      "lines": 19,
+      "sha256": "879cae4623a51a3d0a1c088056c924fd463178dbd26dcfd4c9ecdbf8437cae22"
+    },
+    {
+      "file": "src/geometry.ts",
+      "names": [
+        "laneOf"
+      ],
+      "runtime": true,
+      "lines": 50,
+      "sha256": "50bcbe10f4c2345711dcdca4ad7c1cb3ae71c1f571dae3b0ffaabd4ad1073d1f"
+    },
+    {
+      "file": "src/geometry.ts",
+      "names": [
+        "widestTongues"
+      ],
+      "runtime": true,
+      "lines": 2,
+      "sha256": "89ced6cbcbc0a981fef77f315bfc823dd12beb3b102687f0be645df111158fd8"
+    },
+    {
+      "file": "src/geometry.ts",
+      "names": [
+        "outerTongues"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "95102265ff25cc18ebeffc638aef45093628f90d866a9ee88d5a1319477956d7"
+    },
+    {
+      "file": "src/geometry.ts",
+      "names": [
+        "gangReach"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "30d25da81e42ef12ffd8d132901086322d33ed73668467077a9d109687b50f5a"
+    },
+    {
+      "file": "src/layout.ts",
+      "names": [
+        "tierRole"
+      ],
+      "runtime": true,
+      "lines": 2,
+      "sha256": "78fdc8cd312b65ac31bb1d81b771933d3c5380721430200aaab31fe70b0ff02a"
+    },
+    {
+      "file": "src/layout.ts",
+      "names": [
+        "rearTier"
+      ],
+      "runtime": true,
+      "lines": 2,
+      "sha256": "cdea0502c0266e426f3a8190f93956f5e8b19aa69577c2422b2a178a0424d6ea"
+    },
+    {
+      "file": "src/layout.ts",
+      "names": [
+        "stacksOnTop"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "6601610fe3097faa1f049e9e5d033819440ac75eba0e3d4d957bc5902ca9e06a"
+    },
+    {
+      "file": "src/layout.ts",
+      "names": [
+        "laneXe"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "ced42b88f30c0a903faee504729ae8bd4ba633d3b1b76a806c93fee720611d95"
+    },
+    {
+      "file": "src/layout.ts",
+      "names": [
+        "gangs"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "37130335dfe5c92ee5736ecc10bf72148674ee3bc3e660c42b9196a276e182f4"
+    },
+    {
+      "file": "src/layout.ts",
+      "names": [
+        "deckSides"
+      ],
+      "runtime": true,
+      "lines": 4,
+      "sha256": "028131f918f655a08ef8660a780ac33a525bf7c9bffa248de6de46d88bec2d6e"
+    },
+    {
+      "file": "src/queue.ts",
+      "names": [
+        "CAN_CLEARANCE"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "f20d48042a45899a35c78653b8064c013c3d3286103543566fd000316ad974b8"
+    },
+    {
+      "file": "src/queue.ts",
+      "names": [
+        "chuteInset"
+      ],
+      "runtime": true,
+      "lines": 3,
+      "sha256": "4e7b2a15f52b58d1cd643e7e748fefd63360c860dcbd357c094d9d9bb0287cf4"
+    },
+    {
+      "file": "src/queue.ts",
+      "names": [
+        "queueFrontAllowance"
+      ],
+      "runtime": true,
+      "lines": 3,
+      "sha256": "0174d08603b7de6f5242cd84ed96802942b517b913bfe90ff30f3de1068a1ce7"
+    },
+    {
+      "file": "src/queue.ts",
+      "names": [
+        "queueGeometry"
+      ],
+      "runtime": true,
+      "lines": 17,
+      "sha256": "735bc8392e88c0a6415d4f930924b3e150e98cf2c8d34fc0d7a38855c5b0c7da"
+    },
+    {
+      "file": "src/queue.ts",
+      "names": [
+        "minimumQueueLength"
+      ],
+      "runtime": true,
+      "lines": 5,
+      "sha256": "533ce091725bf7649cba78f911ce36801f49858c7d1ef7f57e1becb3d5adeabe"
+    },
+    {
+      "file": "src/features/joints.ts",
+      "names": [
+        "clearanceOf"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "bf19f08ba728940a2b9278daf89a4460c5ccada029d7c64a9939390b2d24534d"
+    },
+    {
+      "file": "src/features/joints.ts",
+      "names": [
+        "earNotchH"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "2cad9a0d33e14bdccf86ad10208cf0a16890c4a49a01bc9bc050bb2a62c0d770"
+    },
+    {
+      "file": "src/features/joints.ts",
+      "names": [
+        "SnapSpec"
+      ],
+      "runtime": false,
+      "lines": 1,
+      "sha256": "b4e60d5ed1d6304bda5cf673dad813c5678d4bd0cdadb1076b24abe25a004760"
+    },
+    {
+      "file": "src/features/joints.ts",
+      "names": [
+        "pinSnap"
+      ],
+      "runtime": true,
+      "lines": 6,
+      "sha256": "77bf8aa6022d9207c2e338b5aaf99eb467170eb2e4b3b7f9256cc1b4240a195e"
+    },
+    {
+      "file": "src/features/joints.ts",
+      "names": [
+        "snapTop"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "2a29ee42e8ad469c432eca9fd78f3a2243559cecd16a131be860c84da92ec0c2"
+    },
+    {
+      "file": "src/features/joints.ts",
+      "names": [
+        "coverThicknessOf"
+      ],
+      "runtime": true,
+      "lines": 4,
+      "sha256": "8c612e48cb9c1f6c8d139dd91cd50c22ae8377d601a3ca1ec07570ab191c7e6a"
+    },
+    {
+      "file": "src/features/joints.ts",
+      "names": [
+        "seamKeyHalfLength"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "fd05fe91db9a08e311df192c822f452a0f8e7e18497c037eb7f3821f4452b0c5"
+    },
+    {
+      "file": "src/features/joints.ts",
+      "names": [
+        "seamKeyFrameHalfWidth"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "87cdef94637159c3962a828d23873a4b74a3b089932bd225f5be52884e67f48c"
+    },
+    {
+      "file": "src/features/lattice.ts",
+      "names": [
+        "ROWS"
+      ],
+      "runtime": true,
+      "lines": 6,
+      "sha256": "c9ceffc4b32356d2a58f9208c72454cb2056b729175b1b4e801c7c1362301dd7"
+    },
+    {
+      "file": "src/features/lattice.ts",
+      "names": [
+        "ligFor"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "ca8a7e05642ddda96639a78a5117bca60f324faf1b459610f13a38d340402ee1"
+    },
+    {
+      "file": "src/features/lattice.ts",
+      "names": [
+        "rowsRadius"
+      ],
+      "runtime": true,
+      "lines": 1,
+      "sha256": "c530fca8fe098d01fa2a1690a5904fe73b0e65920286d95bca4fc9ce84535365"
+    },
+    {
+      "file": "src/features/lattice.ts",
+      "names": [
+        "autoR"
+      ],
+      "runtime": true,
+      "lines": 6,
+      "sha256": "1a2a2056ae0ed371949792faaa5d4ec3b879b19b33543d7d770fe1b42633aeda"
+    },
+    {
+      "file": "src/validate.ts",
+      "names": [
+        "Limit"
+      ],
+      "runtime": false,
+      "lines": 1,
+      "sha256": "1e5c66738477a357c95f1027909862e9a4e9e0f89fdab0a449822473dfb67794"
+    },
+    {
+      "file": "src/validate.ts",
+      "names": [
+        "LIMITS"
+      ],
+      "runtime": true,
+      "lines": 19,
+      "sha256": "571b8b8b0e4e5f0e76c5d9ff3d58c96fd62b81a4d40631ba81da562e4bd2a07d"
+    },
+    {
+      "file": "src/validate.ts",
+      "names": [
+        "readNumbers"
+      ],
+      "runtime": true,
+      "lines": 14,
+      "sha256": "297041ded67249a654f861405fceeba8e7c3a49bee53ba6907522d06bca62689"
+    },
+    {
+      "file": "src/validate.ts",
+      "names": [
+        "FormValues"
+      ],
+      "runtime": false,
+      "lines": 1,
+      "sha256": "c8ce387c60090478a0a29d25876b0a1f4a0bc1f2fe0ab8413760b50f20d320f2"
+    },
+    {
+      "file": "src/validate.ts",
+      "names": [
+        "optionsFrom"
+      ],
+      "runtime": true,
+      "lines": 4,
+      "sha256": "96b45a03089fe562219330b4d8bb496fd22299bd6c416d99ae702c664f2d9309"
+    },
+    {
+      "file": "src/validate.ts",
+      "names": [
+        "sharedFormFrom"
+      ],
+      "runtime": true,
+      "lines": 36,
+      "sha256": "d8c3f7b2f304e458684926688c5f0bb8bcfdd0e1ba6e6f7444872ffa5ddee8eb"
+    }
+  ],
+  "runtimeDefinitions": 65,
+  "typeDefinitions": 16,
+  "lines": 838,
+  "bytes": 44769,
+  "liveRuntimeImports": 0,
+  "solidBuilders": 0,
+  "baselineDefinitionsTextIdentical": true
+}

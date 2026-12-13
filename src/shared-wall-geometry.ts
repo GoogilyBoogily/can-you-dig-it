@@ -6,9 +6,10 @@ import type { MixedLayout } from './solver';
 import { K, type MixedBoundaryPlan, type SharedWallTierSchedule, type Options, type Derived } from './model';
 import type { Geo } from './kernel';
 import { buildDeck, buildEndWall, buildCover, buildWallFeatures, splitDeck, splitWall, laneOf } from './geometry';
-import { buildSeamKey, clearanceOf, earJoint, lipSnap, lipPocket, endWallSnap, endWallTabPositions } from './features/joints';
+import { buildSeamKey, clearanceOf, earJoint, lipJoint, lipSeatHeight, endWallSnap, endWallTabPositions } from './features/joints';
 import { sharedWallPinJoint, sharedWallEarJoint, sharedWallCollarExtension, sharedCoverFingerHalfWidth, sharedWallCoverThickness, coverPinSocket } from './features/shared-wall';
 import { lay, platePose } from './features/pose';
+import { laneHasLip } from './layout';
 
 type SharedPlan = Extract<MixedBoundaryPlan, { kind: 'shared' }>;
 type SharedLayout = MixedLayout & { boundaries?: MixedBoundaryPlan[] };
@@ -40,7 +41,7 @@ function adaptedDeck(geometry: Geo, options: Options, derived: Derived, tierInde
   const reversed = options.cascade && tierIndex % 2 === 1;
   const role = sides[0].schedule.laneRole, lane = laneOf(options,derived,role);
   const clearance = clearanceOf(options), collar = sharedWallCollarExtension(options);
-  const ordinaryEar = earJoint(geometry,{ wall: options.wall,through: lane.dhi,clearance });
+  const ordinaryEar = earJoint(geometry,{ wall: options.wall,through: Math.max(lane.dhi,K.lipGuardHeight),clearance });
   const deckDomain = geometry.box(derived.L/2-lane.xd,2*derived.OW,K.deckLo+2,
     (derived.L/2+lane.xd)/2,0,K.deckLo/2);
   const additions = [buildDeck(geometry,options,derived,{...lane,tabs:[]},['none','none'])];
@@ -56,7 +57,7 @@ function adaptedDeck(geometry: Geo, options: Options, derived: Derived, tierInde
     for (const position of sites) {
       addPlinth(position);
       if (context) {
-        const joint = sharedWallEarJoint(geometry,options,context.owner,lane.dhi);
+        const joint = sharedWallEarJoint(geometry,options,context.owner,Math.max(lane.dhi,K.lipGuardHeight));
         const worldX = position * (reversed ? -1 : 1);
         additions.push(placeBoundary(joint.ear,worldX,localBoundary,reversed));
         cuts.push(placeBoundary(joint.slot,worldX,localBoundary,reversed));
@@ -80,10 +81,11 @@ function adaptedDeck(geometry: Geo, options: Options, derived: Derived, tierInde
     }
   }
   // Root plinths must not fill production lip/end-wall receiving cavities.
-  const lip = lipSnap(geometry,K.deckLo+K.lipInset*derived.tan,clearance);
-  for (const side of [-1,1]) {
-    cuts.push(lipPocket(geometry,clearance,40,10).translate([lane.lipx,side*derived.lipy,0]));
-    cuts.push(lip.flare.translate([lane.lipx,side*derived.lipy,0]));
+  const receiver = lipJoint(geometry, { seatHeight: lipSeatHeight(derived.tan), insideWidth: derived.IW, clearance,
+    concealed: laneHasLip(options, role) });
+  for (const side of [-1, 1]) {
+    cuts.push(receiver.pocket.translate([lane.lipx, side * derived.lipy, 0]));
+    cuts.push(receiver.flare.translate([lane.lipx, side * derived.lipy, 0]));
   }
   const endSnap = endWallSnap(geometry,{height:lane.te,wall:options.wall,clearance});
   for (const position of endWallTabPositions(derived.IW)) cuts.push(endSnap.slot.translate([lane.xe,position,0]));

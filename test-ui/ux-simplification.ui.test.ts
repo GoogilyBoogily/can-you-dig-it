@@ -1,3 +1,4 @@
+import { uniformFixtureUrl } from "./uniform-fixtures";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { chromium, type Browser, type Page } from "playwright";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
@@ -34,7 +35,8 @@ function link(mode = "uniform", fields: Record<string, string> = {}) {
   const parameters = { w: "500", d: "260", h: "500", front: "0", cascade: "off", cover: "on", left: "none", right: "none", ...fields };
   if (mode === "mixed") Object.assign(parameters, { v: "3", mode, stacks: JSON.stringify([{ ...lane, tiers: 1 }, { ...lane, tiers: 1 }]) });
   if (mode === "rows") Object.assign(parameters, { v: "5", mode, rows: JSON.stringify([row()]), shareWalls: "off", topCover: "on", base: "flat" });
-  return `${address}#${new URLSearchParams({ ...parameters, ...fields })}`;
+  const url = `${address}#${new URLSearchParams({ ...parameters, ...fields })}`;
+  return mode === "uniform" ? uniformFixtureUrl(url, { style: "flat", tiers: 5, lanesWide: 3, length: 220 }) : url;
 }
 async function instrument(page: Page, saved?: string) {
   await page.route("https://fonts.googleapis.com/**", route => route.fulfill({ contentType: "text/css", body: "" }));
@@ -190,7 +192,10 @@ test("restored saved bed clears the provisional startup comparison before the ca
   try {
     await instrument(page, savedProfile(profileConfig()));
     await page.route(`**/${INDEX_URL}`, async route => { await catalogueHeld; await route.continue(); });
-    await page.goto(link("uniform")); await ready(page);
+    await page.goto(`${address}#w=500&d=260&h=500&front=0&cascade=off&cover=on&left=none&right=none`);
+    await page.waitForSelector("#confirmUniform:not([hidden])");
+    expect(await page.isDisabled("#dl3mf")).toBe(true);
+    await page.click("#confirmUniform"); await ready(page);
     expect(await page.locator("#pickPrinter option").count()).toBe(1);
     for (const axis of ["bedX", "bedY", "bedZ"]) expect(await page.locator(`[name='${axis}']`).inputValue()).toBe("180");
     await noWarning(page);

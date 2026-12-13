@@ -3,6 +3,7 @@
 // viewer builds its three.js pose from the same numbers - one place, not three.
 import type { Manifold as M } from "manifold-3d";
 import { K, type PlateName, type Vec3 } from "../model";
+import { lipSeatHeight } from "./joints";
 
 /** A standing transform: rotate about X, then Y, then Z (manifold's order), then move. */
 export interface Pose { rotate: Vec3; translate: Vec3 }
@@ -35,8 +36,7 @@ export function platePose(plate: PlateName, IW: number, xe: number): Pose {
  *  its boss's prongs flex in the plane they were printed in. */
 export const riserPose: Pose = { rotate: [-90, 0, 0], translate: [0, 0, 0] };
 
-/** The lip is built lying on its back with the blade at x ≤ 0; standing, the blade rises
- *  from the deck at the lip pocket, whose near edge is lipInset - half the lipTabT tab in
- *  from the deck start. */
+/** Concealed lip: the can-side face prints on the bed.
+ * Reverse the factory's print rotation and restore its rear face/seat datum. */
 export const lipPose = (xd: number, tan: number): Pose =>
-  ({ rotate: [0, 90, 0], translate: [xd + K.lipInset - K.lipTabT / 2, 0, K.deckLo + K.lipInset * tan] });
+  ({ rotate: [0, -90, 0], translate: [xd + K.lipInset + K.lipTabT / 2, 0, lipSeatHeight(tan)] });

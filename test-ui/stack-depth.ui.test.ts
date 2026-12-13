@@ -82,13 +82,18 @@ test("shelf depth remains available while smaller printers add sections instead 
     expect(await stack(page, 1).locator("[data-stack-depth-bounds]").textContent()).toContain("Shelf limit 520 mm");
     await depth(page, 1).focus(); await page.keyboard.press("End"); await ready(page);
     expect(await depth(page, 1).inputValue()).toBe("520");
-    await page.locator('#form [name="front"]').fill("100"); await ready(page);
+    await page.locator('#form [name="front"]').fill("100");
+    expect(await stack(page, 1).locator('[data-stack-field="requestedDepth"]').inputValue()).toBe("520");
+    expect(await stack(page, 1).locator("[data-stack-depth-value]").textContent()).toBe("520 mm");
+    expect(await page.locator("#dl3mf").isDisabled()).toBe(true);
+    await page.getByRole("button", { name: "Adjust stack 2 to fit (420 mm)", exact: true }).click(); await ready(page);
+    expect(await stack(page, 1).locator('[data-stack-field="requestedDepth"]').inputValue()).toBe("420");
     expect(await depth(page, 1).getAttribute("max")).toBe("420");
     expect(await depth(page, 1).inputValue()).toBe("420");
   } finally { await page.close(); }
 }, 120_000);
 
-test("shelf space and can changes update bounds, clamp depths and explain an impossible range", async () => {
+test("shelf space and can changes update bounds, preserve requested depths and explain an impossible range", async () => {
   const page = await browser.newPage();
   try {
     await page.goto(link()); await ready(page);
@@ -98,8 +103,9 @@ test("shelf space and can changes update bounds, clamp depths and explain an imp
     await page.locator('#form [name="d"]').fill("200");
     for (const index of [0, 1]) {
       expect(await depth(page, index).getAttribute("max")).toBe("170");
-      expect(await depth(page, index).inputValue()).toBe("170");
-      expect(await stack(page, index).locator("[data-stack-depth-value]").textContent()).toBe("170 mm");
+      expect(await stack(page, index).locator('[data-stack-field="requestedDepth"]').inputValue()).toBe(index === 0 ? "240" : "200");
+      expect(await stack(page, index).locator("[data-stack-depth-value]").textContent()).toBe(index === 0 ? "240 mm" : "200 mm");
+      expect(await depth(page, index).isDisabled()).toBe(true);
     }
     await stack(page, 0).locator('[data-stack-field="canDiameter"]').fill("200");
     expect(await depth(page, 0).getAttribute("min")).toBe("220.5");
@@ -109,13 +115,13 @@ test("shelf space and can changes update bounds, clamp depths and explain an imp
     await page.locator('#form [name="d"]').fill("400");
     expect(await depth(page, 0).isEnabled()).toBe(true);
     expect(await depth(page, 0).getAttribute("max")).toBe("370");
-    expect(await depth(page, 0).inputValue()).toBe("220.5");
+    expect(await depth(page, 0).inputValue()).toBe("240");
     await page.locator('#form [name="d"]').fill("");
     expect(await depth(page, 0).isDisabled()).toBe(true);
-    expect(await depth(page, 0).inputValue()).toBe("220.5");
+    expect(await depth(page, 0).inputValue()).toBe("240");
     await page.locator('#form [name="d"]').fill("500");
     expect(await depth(page, 0).isEnabled()).toBe(true);
-    expect(await depth(page, 0).inputValue()).toBe("220.5");
+    expect(await depth(page, 0).inputValue()).toBe("240");
     await ready(page);
   } finally { await page.close(); }
 }, 120_000);
@@ -165,7 +171,7 @@ test("fractional depth and bounds survive duplication, reordering and shared-lin
   } finally { await page.close(); }
 }, 120_000);
 
-test("shared links use their shelf bounds before normalizing depths", async () => {
+test("shared links use their shelf bounds while preserving requested depths until adjustment", async () => {
   const page = await browser.newPage();
   try {
     const stacks = [
@@ -176,17 +182,25 @@ test("shared links use their shelf bounds before normalizing depths", async () =
     expect(await depth(page, 0).inputValue()).toBe("600");
     expect(await depth(page, 1).inputValue()).toBe("650");
     expect(await depth(page, 0).getAttribute("max")).toBe("680");
-    // Incoming shelf dimensions must apply before the range sanitizes carried values.
+    // Incoming shelf bounds constrain the slider, while the numeric requests stay intact.
     const fragment = new URL(link({ stacks: JSON.stringify(stacks), d: "300", front: "20" })).hash;
     await page.evaluate(value => { location.hash = value; }, fragment);
     await page.waitForFunction(() => (document.querySelector('[data-stack-field="depth"]') as HTMLInputElement).max === "280");
+    await page.waitForFunction(() => document.getElementById("status")!.textContent!.includes("exact depth 600"));
+    for (const index of [0, 1]) {
+      expect(await stack(page, index).locator('[data-stack-field="requestedDepth"]').inputValue()).toBe(index === 0 ? "600" : "650");
+      expect(await stack(page, index).locator("[data-stack-depth-value]").textContent()).toBe(index === 0 ? "600 mm" : "650 mm");
+      expect(await depth(page, index).isDisabled()).toBe(true);
+    }
+    expect(await page.locator("#dl3mf").isDisabled()).toBe(true);
+    const shared = new URLSearchParams(new URL(page.url()).hash.slice(1));
+    expect(JSON.parse(shared.get("stacks")!).map((row: { depth: number }) => row.depth)).toEqual([600, 650]);
+    for (const index of [1, 2]) await page.getByRole("button", { name: `Adjust stack ${index} to fit (280 mm)`, exact: true }).click();
     await ready(page);
     for (const index of [0, 1]) {
+      expect(await stack(page, index).locator('[data-stack-field="requestedDepth"]').inputValue()).toBe("280");
       expect(await depth(page, index).inputValue()).toBe("280");
-      expect(await stack(page, index).locator("[data-stack-depth-value]").textContent()).toBe("280 mm");
     }
-    const shared = new URLSearchParams(new URL(page.url()).hash.slice(1));
-    expect(JSON.parse(shared.get("stacks")!).map((row: { depth: number }) => row.depth)).toEqual([280, 280]);
     const malformed = new URL(link({ stacks: "not-json", d: "300", front: "20" })).hash;
     await page.evaluate(value => { location.hash = value; }, malformed);
     await page.waitForFunction(() => document.getElementById("status")!.textContent!.includes("Couldn't read this mixed-organizer link"));

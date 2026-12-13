@@ -68,16 +68,12 @@ test("filament estimate holds on thin parts: within 8 % of a fine sampling", () 
   }
 });
 
-// The minimal design keeps every joint and takes out the material that carried nothing.
-// Solid volume, not the filament model, so the check does not move with print settings.
-// Measured when it landed: top 0.51, bottom 0.46, cover 0.69; flat-pack 0.50, 0.47, 0.70;
-// 0.575, 0.540, 0.705 since the gang tongues moved between the ears (2026-09-22), each
-// with a plinth under it both sides; 0.604, 0.563, 0.705 since the recess became a frame
-// with a full-thickness bottom band (2026-09-24), which costs the 1.7 mm minimal web more
-// than the 3.5 mm standard one. A decided trade, so the limits follow it by 0.016 - fails
-// when something creeps back.
-test("the minimal design is about half the material", () => {
-  expect(laneVolume("minimal-lane-top") / laneVolume("lane-top")).toBeLessThan(0.62);
-  expect(laneVolume("minimal-lane-bottom") / laneVolume("lane-bottom")).toBeLessThan(0.58);
+// 2026-11-17: owner-requested flush, symmetric walls retain full thickness in both
+// designs. Minimal still saves material in deck rails/ties and the cover. The
+// measured deck ratios are 0.530 top and 0.498 bottom with the centre support and
+// concealed receiver; preserve the prior 0.016 allowance, rounded upward to 0.001.
+test("the minimal design saves material in the deck and cover", () => {
+  expect(laneVolume("minimal-lane-top-deck") / laneVolume("lane-top-deck")).toBeLessThan(0.546);
+  expect(laneVolume("minimal-lane-bottom-deck") / laneVolume("lane-bottom-deck")).toBeLessThan(0.515);
   expect(laneVolume("minimal-cover") / laneVolume("cover")).toBeLessThan(0.75);
 });

@@ -3,8 +3,8 @@
 // The browser composes a project_settings.config that mostly names presets (see
 // docs/superpowers/specs/2026-09-17-print-settings-picker-design.md for why the values
 // do not matter), so all it needs is the catalogue: which machines exist, what bed and
-// nozzles they have, and which processes and filaments fit each one. Presets inherit
-// from parents, so each chain is flattened here. Needs Bambu Studio installed, or
+// nozzles they have, and which processes and filaments fit each one. Presets resolve
+// parent settings, named templates, and then their own values. Needs Bambu Studio installed, or
 // BAMBU_PROFILES=<checkout>/resources/profiles/BBL BAMBU_VERSION=02.08.02.61 from a tag
 // of github.com/bambulab/BambuStudio; rerun after a Bambu update and read the diff.
 //
@@ -12,36 +12,12 @@
 // (Standard, High Flow, ...) and Bambu Studio keeps a value only in the slots whose
 // variant name and extruder id match, so each process carries its print_extruder_variant
 // and print_extruder_id.
-import { readdirSync } from "node:fs";
-import { join } from "node:path";
 import type { ProfileIndex, Machine } from "./src/profiles";
+import { loadBambuPresets } from "./src/bambu-presets";
 
 const APP = "/Applications/BambuStudio.app/Contents";
 const PRESETS = process.env.BAMBU_PROFILES ?? `${APP}/Resources/profiles/BBL`;
-
-type Preset = Record<string, any>;
-
-// Presets refer to each other by the `name` inside the file, which is not always the
-// file name ("Bambu Support For PA/PET @base" lives in "Bambu Support For PA PET @base.json").
-const files = new Map<string, Preset>();
-async function presetNames(kind: string): Promise<string[]> {
-  const names: string[] = [];
-  for (const file of readdirSync(join(PRESETS, kind)).filter((f) => f.endsWith(".json")).sort()) {
-    const preset = await Bun.file(join(PRESETS, kind, file)).json();
-    files.set(`${kind}/${preset.name}`, preset);
-    names.push(preset.name);
-  }
-  return names;
-}
-
-function flattenPreset(kind: string, name: string): Preset {
-  const preset = files.get(`${kind}/${name}`);
-  if (!preset) throw new Error(`no ${kind} preset named ${name}`);
-  const { inherits, ...own } = preset;
-  return inherits ? { ...flattenPreset(kind, inherits), ...own } : own;
-}
-
-
+const presets = await loadBambuPresets(PRESETS);
 const version = process.env.BAMBU_VERSION ?? await bundleVersion();
 /** Bambu Studio's own version, off the macOS bundle. Anywhere else, BAMBU_VERSION says it. */
 async function bundleVersion(): Promise<string> {
@@ -52,12 +28,12 @@ async function bundleVersion(): Promise<string> {
 }
 
 const machines: Machine[] = [];
-for (const name of await presetNames("machine")) {
+for (const name of presets.names("machine")) {
   const match = name.match(/^(.+) ([\d.]+) nozzle$/);
   if (!match) continue; // printer model files and gcode templates
-  const preset = flattenPreset("machine", name);
+  const preset = presets.resolve("machine", name);
   if (preset.instantiation === "false") continue;
-  const model = flattenPreset("machine", preset.printer_model);
+  const model = presets.resolve("machine", preset.printer_model);
   machines.push({
     name, printer: preset.printer_model, nozzle: match[2],
     nozzleDiameters: preset.nozzle_diameter, extruderTypes: preset.extruder_type,
@@ -66,11 +42,11 @@ for (const name of await presetNames("machine")) {
   });
 }
 const machineIndex = new Map(machines.map((m, i) => [m.name, i]));
-const compatible = (preset: Preset) => (preset.compatible_printers ?? []).map((n: string) => machineIndex.get(n)).filter((i: number | undefined) => i !== undefined);
+const compatible = (preset: Record<string, any>) => (preset.compatible_printers ?? []).map((n: string) => machineIndex.get(n)).filter((i: number | undefined) => i !== undefined);
 
 const processes = [];
-for (const name of await presetNames("process")) {
-  const preset = flattenPreset("process", name);
+for (const name of presets.names("process")) {
+  const preset = presets.resolve("process", name);
   if (preset.instantiation !== "true") continue;
   const printers = compatible(preset);
   if (!printers.length) continue;
@@ -79,8 +55,8 @@ for (const name of await presetNames("process")) {
 }
 
 const filaments = [];
-for (const name of await presetNames("filament")) {
-  const preset = flattenPreset("filament", name);
+for (const name of presets.names("filament")) {
+  const preset = presets.resolve("filament", name);
   if (preset.instantiation !== "true") continue;
   const printers = compatible(preset);
   if (!printers.length) continue;

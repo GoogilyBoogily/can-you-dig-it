@@ -7,7 +7,7 @@ import { DEFAULTS, K, type Options, type Derived } from '../src/model';
 import { Geo } from '../src/kernel';
 import { sharedCrestPinJoint } from './shared-wall-crest';
 import { solve, laneOf, buildDeck, buildWall, buildEndWall, buildCover, buildLip } from '../src/geometry';
-import { earJoint, clearanceOf, coverThicknessOf, pinSnap, lipPocket, lipSnap, endWallSnap, endWallTabPositions, OVER } from '../src/features/joints';
+import { earJoint, clearanceOf, coverThicknessOf, pinSnap, lipJoint, lipSeatHeight, endWallSnap, endWallTabPositions, OVER } from '../src/features/joints';
 import { lay, stand, platePose, lipPose } from '../src/features/pose';
 
 export interface PrototypePart { name: string; standing: Manifold; printable: Manifold; stack?: number; tier?: number }
@@ -65,7 +65,7 @@ export function sharedWallCrestPrototype(geometry: Geo, configuration: {
   const allEars = [...SHARED_CREST_MECHANICS.primaryEars,...SHARED_CREST_MECHANICS.followerEars].sort((first,second)=>first-second);
   for (let stack=0;stack<lanes.length;stack++) {
     const {options,derived,centre} = lanes[stack], lane = laneOf(options,derived,'top');
-    const clearance = clearanceOf(options), ear = earJoint(geometry,{wall:options.wall,through:lane.dhi,clearance});
+    const clearance = clearanceOf(options), ear = earJoint(geometry,{wall:options.wall,through:Math.max(lane.dhi,K.lipGuardHeight),clearance});
     const sides = [-1,1].map(side=>({side,shared:side===-1 ? stack>0 : stack<lanes.length-1,
       boundary:centre+side*derived.py, positions:side===-1 ? SHARED_CREST_MECHANICS.followerEars : SHARED_CREST_MECHANICS.primaryEars}));
     for (let tier=0;tier<tiers;tier++) {
@@ -101,10 +101,10 @@ export function sharedWallCrestPrototype(geometry: Geo, configuration: {
             position,boundary-options.wall/2-(collar+clearance+OVER)/2,lane.H/2));
         }
       }
-      const lip = lipSnap(geometry,K.deckLo + (lane.lipx-lane.xd)*derived.tan,clearance);
+      const receiver = lipJoint(geometry,{seatHeight:lipSeatHeight(derived.tan),insideWidth:derived.IW,clearance,concealed:true});
       for(const side of [-1,1]) {
-        cuts.push(lipPocket(geometry,clearance,40,10).translate([lane.lipx,centre+side*derived.lipy,0]));
-        cuts.push(lip.flare.translate([lane.lipx,centre+side*derived.lipy,0]));
+        cuts.push(receiver.pocket.translate([lane.lipx,centre+side*derived.lipy,0]));
+        cuts.push(receiver.flare.translate([lane.lipx,centre+side*derived.lipy,0]));
       }
       const endSnap=endWallSnap(geometry,{height:lane.te,wall:options.wall,clearance});
       for(const position of endWallTabPositions(derived.IW)) cuts.push(endSnap.slot.translate([lane.xe,centre+position,0]));

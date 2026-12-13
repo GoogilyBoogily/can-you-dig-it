@@ -25,7 +25,7 @@ test("rounded thin panel connectivity is invariant under translation in every ax
 }));
 
 test("solver-selected covers retain a single connected part in both halves", () => {
-  for (const space of [{ w: 160, d: 305, h: 254, front: 0 }, { w: 600, d: 400, h: 500, front: 0 }]) for (const solid of [false, true]) {
+  for (const space of [{ w: 168, d: 305, h: 254, front: 0 }, { w: 600, d: 400, h: 500, front: 0 }]) for (const solid of [false, true]) {
     const layout = fitSpace(space, { ...DEFAULTS, solid }, { cascade: true })[0]!;
     expect(layout).toBeDefined();
     geo.arena(() => {

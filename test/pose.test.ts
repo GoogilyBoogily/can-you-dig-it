@@ -1,7 +1,7 @@
 // One pose per plate: geometry lays a plate flat with its inverse, the viewer stands it
 // up with it, and this is the round trip that keeps those two the same function.
 import { test, expect } from "bun:test";
-import { DEFAULTS, solve, laneOf, buildDeck, buildWall, buildEndWall, buildLip, laneXe, type PlateName } from "../src/geometry";
+import { DEFAULTS, K, solve, laneOf, buildDeck, buildWall, buildEndWall, buildLip, laneXe, type PlateName } from "../src/geometry";
 import { platePose, lipPose, lay, stand } from "../src/features/pose";
 import { geo } from "./geo";
 
@@ -35,11 +35,11 @@ test("a laid wall lies outer face up on the bed", () => {
   expect(flat.max[2]).toBeCloseTo(o.wall, 6);
 });
 
-test("the lip stood up has its tab ending flush with the deck underside", () => {
+test("the reversed lip seats over the blind floor with its facade against the guards", () => {
   for (const slope of [0, 3, 10]) {
     const oo = { ...DEFAULTS, slope }, dd = solve(oo);
     const stood = stand(buildLip(geo, oo, dd), lipPose(-dd.L / 2, dd.tan));
-    expect(stood.boundingBox().min[2]).toBeCloseTo(0, 6);
-    expect(stood.boundingBox().min[0]).toBeCloseTo(-dd.L / 2 + 5.5, 6); // the pocket's near edge: lipx - lipTabT / 2
+    expect(stood.boundingBox().min[2]).toBeCloseTo(K.lipFloor + K.cl + oo.fit, 6);
+    expect(stood.boundingBox().min[0]).toBeCloseTo(-dd.L / 2 + K.lipInset - K.lipTabT / 2 - K.cl - oo.fit - K.ligMin, 6); // front facade covers the receiver guard
   }
 });

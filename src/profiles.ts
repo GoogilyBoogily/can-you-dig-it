@@ -155,11 +155,20 @@ export function composeProfile(index: ProfileIndex, picks: Picks): Uint8Array {
 /** A project_settings.config as an object. Bambu Studio and Orca both write JSON; anything
  *  else is not a slicer profile, and saying so beats treating it as one that matched nothing. */
 export function parseConfig(config: Uint8Array): any {
+  let parsed: any;
   try {
-    return JSON.parse(new TextDecoder().decode(config));
+    parsed = JSON.parse(new TextDecoder().decode(config));
   } catch (err) {
     throw new Error(`its settings aren't JSON (${err instanceof Error ? err.message : err}) - save a project from Bambu Studio or Orca`);
   }
+  if (Array.isArray(parsed?.printable_area) && parsed.printable_area.length) {
+    // Unreadable bed fields keep their existing missing-bed recovery path.
+    const points: number[][] = parsed.printable_area.map((corner: unknown) => String(corner).split("x").map(Number));
+    if (points.every(point => point.length === 2 && point.every(Number.isFinite))
+      && (Math.min(...points.map(point => point[0])) !== 0 || Math.min(...points.map(point => point[1])) !== 0))
+      throw new Error("Shifted printable regions are not supported; printable_area must have its origin at 0x0. Import settings for an origin-zero printer bed.");
+  }
+  return parsed;
 }
 
 /** Bambu writes bed points as "XxY" strings. */

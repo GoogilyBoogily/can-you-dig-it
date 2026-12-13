@@ -1,3 +1,4 @@
+import { uniformFixtureUrl } from "./uniform-fixtures";
 import { test, expect, beforeAll, afterAll } from "bun:test";
 import { chromium, type Browser } from "playwright";
 import { serveDist } from "../dev";
@@ -55,7 +56,7 @@ test("an incoming fragment wins over an overdue edit before hashchange, even dur
       for (const [identifier, callback] of callbacks) { clearTimeout(identifier); callback(); }
     };
   });
-  await page.goto(`${address}#w=600&d=400&h=500`);
+  await page.goto(uniformFixtureUrl(`${address}#w=600&d=400&h=500`, { style: "cascade", tiers: 5, lanesWide: 4, length: 354 }));
   await page.selectOption("#pickPrinter", "Bambu Lab X1 Carbon");
   const saved = await page.evaluate(() => localStorage.getItem("can-you-dig-it.profile"));
   await page.fill("#form [name=w]", "610");
@@ -64,6 +65,10 @@ test("an incoming fragment wins over an overdue edit before hashchange, even dur
     (window as unknown as { flushDebouncedEdits: () => void }).flushDebouncedEdits();
   }, sharedSettings);
   await page.waitForFunction(() => document.getElementById("profileNow")!.textContent!.includes("P2S"));
+  await page.waitForSelector("#confirmUniform:not([hidden])");
+  expect(await page.isDisabled("#dl3mf")).toBe(true);
+  await page.click("#confirmUniform");
+  expect(JSON.parse(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("arrangement")!)).toEqual(["flat", 2, 1, 305]);
   expect(await page.inputValue("#form [name=w]")).toBe("160");
   expect(await page.isChecked("#form [name=cascade]")).toBe(false);
   expect(await page.isDisabled("#form [name=left]")).toBe(true);
@@ -94,16 +99,18 @@ test("same-document links keep their pending settings while the catalogue is del
       if (unavailable) await route.abort();
       else await route.continue();
     });
-    await page.goto(`${address}#w=600&d=400&h=500`);
+    await page.goto(uniformFixtureUrl(`${address}#w=600&d=400&h=500`, { style: "cascade", tiers: 5, lanesWide: 4, length: 354 }));
     await page.fill("#form [name=w]", "610");
-    await page.evaluate((settings) => { location.hash = `w=160&d=305&h=254&${settings}&translucent=on`; }, sharedSettings);
-    await page.waitForFunction(() => (document.querySelector("#form [name=w]") as HTMLInputElement).value === "160");
+    await page.evaluate(fragment => { location.hash = fragment; }, new URL(uniformFixtureUrl(`${address}#w=168&d=305&h=254&${sharedSettings}&translucent=on`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 })).hash);
+    await page.waitForFunction(() => (document.querySelector("#form [name=w]") as HTMLInputElement).value === "168");
+    await page.fill('[name="front"]', "4"); // Force a real writer update while picks remain pending.
     await page.click("#share");
     await page.waitForFunction(() => document.getElementById("status")!.textContent === "Link copied.");
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     const parameters = new URLSearchParams(new URL(copied).hash.slice(1));
     expect(parameters.get("machine")).toBe("Bambu Lab P2S 0.4 nozzle");
     expect(parameters.get("translucent")).toBe("on");
+    expect(parameters.get("front")).toBe("4");
     releaseCatalogue();
     await page.waitForFunction((failed) => document.getElementById("profileNow")!.textContent!.includes(failed ? "Couldn't load" : "P2S"), unavailable);
     expect(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("machine")).toBe("Bambu Lab P2S 0.4 nozzle");

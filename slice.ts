@@ -2,7 +2,7 @@
 // grams beside the reference estimate. The implied JOB_FLOW is historical calibration,
 // not a universal print-time prediction.
 //
-//   bun run slice.ts                                  # P2S 0.4, 0.20mm Standard, PETG Basic
+//   bun run slice.ts                                  # P3C 0.4, 0.20mm Standard, PETG Basic
 //   bun run slice.ts "Bambu Lab X1 Carbon 0.4 nozzle" '{"outer_wall_acceleration":["10000","10000"]}'
 //
 // The CLI cannot slice a 3MF that only names system presets: it looks for flattened
@@ -12,14 +12,16 @@
 // profiles, model, G-code and logs in a fresh .slice/ directory. Internal slicer errors
 // fail the run even when the CLI returns zero.
 import Module from "manifold-3d";
-import { mkdirSync, mkdtempSync, readdirSync } from "node:fs";
+import { loadBambuPresets } from "./src/bambu-presets";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { DEFAULTS, DENSITY, Geo, solve, buildAll, partList, filamentGrams } from "./src/geometry";
 import { pack, threeMf, meshDataOf } from "./src/export";
 import { composeProfile, defaultPicks, filamentsFor, bedFromConfig, keepOutFromConfig, type ProfileIndex } from "./src/profiles";
 
-const APP = "/Applications/BambuStudio.app/Contents";
-const machine = process.argv[2] ?? "Bambu Lab P2S 0.4 nozzle";
+// Match the saved-project slicer so both entry points can qualify the same build.
+const APP = process.env.BAMBU_APP ?? "/Applications/BambuStudio.app/Contents";
+const machine = process.argv[2] ?? "Bambu Lab P3C 0.4 nozzle";
 const overrides = JSON.parse(process.argv[3] ?? "{}");
 mkdirSync(".slice", { recursive: true });
 const out = mkdtempSync(resolve(".slice", "run-"));
@@ -39,23 +41,11 @@ const parts = partList(buildAll(g, o, solve(o)), o).map((p) => {
 const placed = pack(parts, o.bed, o.bedMargin, undefined, keepOut);
 await Bun.write(join(out, "job.3mf"), threeMf(placed, o.bed, { profile }));
 
-// the three presets, inherits chains flattened
-const presets = new Map<string, any>();
-for (const kind of ["machine", "process", "filament"])
-  for (const file of readdirSync(`${APP}/Resources/profiles/BBL/${kind}`).filter((f) => f.endsWith(".json"))) {
-    const preset = await Bun.file(`${APP}/Resources/profiles/BBL/${kind}/${file}`).json();
-    presets.set(`${kind}/${preset.name}`, preset);
-  }
-const flatten = (kind: string, name: string): any => {
-  const preset = presets.get(`${kind}/${name}`);
-  if (!preset) throw new Error(`no ${kind} preset named ${name}`);
-  const { inherits, ...own } = preset;
-  return inherits ? { ...flatten(kind, inherits), ...own } : own;
-};
+const presets = await loadBambuPresets(process.env.BAMBU_PROFILES ?? `${APP}/Resources/profiles/BBL`);
 const system = { from: "system", instantiation: "true" };
-await Bun.write(join(out, "machine.json"), JSON.stringify({ ...flatten("machine", picks.machine), ...system }));
-await Bun.write(join(out, "process.json"), JSON.stringify({ ...flatten("process", picks.process), ...overrides, ...system }));
-await Bun.write(join(out, "filament.json"), JSON.stringify({ ...flatten("filament", picks.filament), ...system }));
+await Bun.write(join(out, "machine.json"), JSON.stringify({ ...presets.resolve("machine", picks.machine), ...system }));
+await Bun.write(join(out, "process.json"), JSON.stringify({ ...presets.resolve("process", picks.process), ...overrides, ...system }));
+await Bun.write(join(out, "filament.json"), JSON.stringify({ ...presets.resolve("filament", picks.filament), ...system }));
 
 const run = Bun.spawnSync([`${APP}/MacOS/BambuStudio`, "--datadir", join(out, "datadir"),
   "--load-settings", `${out}/machine.json;${out}/process.json`,

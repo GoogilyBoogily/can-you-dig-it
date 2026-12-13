@@ -14,7 +14,7 @@ import { K, type Options } from "../model";
 export const clearanceOf = (o: Options) => K.cl + o.fit;
 
 /** How tall the ear notch is, and so how far the tab it leaves standing reaches: the
- *  deck's low end plus the clearance. The recess pads and the lattice field start
+ *  deck's low end plus the clearance. The protected roots and lattice field start
  *  from the same line, so it lives here once. */
 export const earNotchH = (clearance: number) => K.deckLo + clearance;
 
@@ -69,11 +69,16 @@ export const tabBox = (g: Geo, len: number, wall: number, z0: number): M =>
  *  needs cut back into the blade; and the flare under its pocket, in the deck's frame
  *  with the pocket centred on the origin. The prongs flex across the lip, in its plane. */
 export function lipSnap(g: Geo, len: number, clearance: number): { tab: M; relief: M; flare: M } {
-  const snap = tabSnap(clearance, len, K.lipTabW);
+  return lipSnapWithLash(g, len, clearance, clearance);
+}
+
+function lipSnapWithLash(g: Geo, length: number, clearance: number, lash: number): { tab: M; relief: M; flare: M } {
+  const original = tabSnap(clearance, length, K.lipTabW);
+  const snap = lash === clearance ? original : { ...original, peak: original.peak - clearance + lash };
   const along = (cs: CS) => cs.rotate(-90); // (v, u) to (x = u, y = -v)
   const tab = g.prismZ(along(withRoots(g, snapProfile(g, snap), K.lipTabW)), K.lipTabT);
   const relief = g.prismZ(along(snapRelief(g, K.lipTabW, K.snapLen - snap.peak)), K.lipTabT + 2 * OVER, -OVER);
-  const flare = g.prismX(fromTip(flareProfile(g, K.lipTabW, clearance, len), len), K.lipTabT + 2 * clearance, -K.lipTabT / 2 - clearance);
+  const flare = g.prismX(fromTip(flareProfile(g, K.lipTabW, clearance, length), length), K.lipTabT + 2 * clearance, -K.lipTabT / 2 - clearance);
   return { tab, relief, flare };
 }
 
@@ -85,6 +90,28 @@ export function lipSnap(g: Geo, len: number, clearance: number): { tab: M; relie
  *  than `o.fit`. */
 export const lipPocket = (g: Geo, clearance: number, h: number, zc: number): M =>
   g.box(K.lipTabT + 2 * clearance, K.lipTabW + 2 * clearance, h, 0, 0, zc);
+
+export const lipSeatHeight = (tangent: number) => K.deckLo + K.lipInset * tangent;
+
+/** Both lip mating halves share one spec. Receiver x is at the lip, y at lane centre.
+ * Concealed hooks have zero return-face lash against the flare to seat the blade;
+ * ordinary snaps retain their clearance. Shared decks reuse the same receiver cuts. */
+export function lipJoint(g: Geo, spec: { seatHeight: number; insideWidth: number; clearance: number; concealed: boolean }) {
+  const { seatHeight, insideWidth, clearance, concealed } = spec;
+  const tipBottom = concealed ? K.lipFloor + clearance : 0;
+  const snap = lipSnapWithLash(g, seatHeight - tipBottom, clearance, concealed ? 0 : clearance);
+  const guardStart = K.lipTabT / 2 + clearance;
+  const guards = concealed ? [
+    g.box(K.ligMin, insideWidth, K.lipGuardHeight, -guardStart - K.ligMin / 2, 0, K.lipGuardHeight / 2),
+    // The can-side bevel clears the smallest supported can without changing its
+    // queue position; the front shield and receiver roots keep their full height.
+    g.prismY(g.poly([[guardStart, 0], [guardStart + K.ligMin, 0],
+      [guardStart + K.ligMin, K.lipGuardHeight - K.ligMin - clearance], [guardStart, K.lipGuardHeight]]), insideWidth, -insideWidth / 2),
+  ] : [];
+  const pocket = lipPocket(g, clearance, 40, concealed ? 20 + K.lipFloor : 10);
+  const flare = concealed ? snap.flare.translate([0, 0, tipBottom]).trimByPlane([0, 0, 1], K.lipFloor) : snap.flare;
+  return { tab: snap.tab, relief: snap.relief, guards, pocket, flare };
+}
 
 /** A pin on a wall top (or a boss on a riser) and what receives it: a snap whose prongs
  *  are freed by `relief`, cut down from the wall top; the notch in the bottom of the wall

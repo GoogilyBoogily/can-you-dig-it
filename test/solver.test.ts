@@ -7,7 +7,8 @@ import { assemblyPlacements, partManifest } from "../src/assembly";
 import { stand } from "../src/features/pose";
 import { fitSpace, laneNeeds } from "../src/solver";
 
-const SHELF = { w: 160, d: 305, h: 254, front: 0 };
+// The 155 mm lone lane reserves 4 mm on each side.
+const SHELF = { w: 168, d: 305, h: 254, front: 0 };
 
 const fourByTwo = (layouts: ReturnType<typeof fitSpace>) => layouts.find((l) => l.derived.n === 4 && l.options.tiers === 2);
 
@@ -124,17 +125,20 @@ test("the finished assembled cover fits under the shelf", () => {
 
 // The row's +Y end deck keeps its gang tongue, gangReach past its wall. The solver counted
 // lanes by gang pitch alone and put a 296 mm row on a 290 mm shelf. The stub may use the
-// side gap (owner, 2026-09-30), so a ganged row keeps 2 mm a side, not 4.
+// side gap (owner, 2026-09-30). The 2026-10-24 policy reserves 2 mm per joined
+// side or 4 mm per lone side, after including the full physical tongue.
 test("a ganged row, stub included, fits the shelf and the footprint says how wide it is", () => {
   for (const w of [290, 295, 296, 300, 431, 440]) {
     for (const layout of fitSpace({ w, d: 500, h: 400, front: 0 }, DEFAULTS, { cascade: true })) {
       const o = layout.options, d = layout.derived;
       const deck = geo.arena(() => { const b = buildDeck(geo, o, d, laneOf(o, d, "top")).boundingBox(); return b.max[1] - b.min[1]; });
       const row = (o.lanesWide - 1) * d.gangPitch + deck;
-      expect(row, `w ${w}, ${o.lanesWide} lanes`).toBeLessThanOrEqual(w - 4);
+      const clearance = o.lanesWide === 1 ? 8 : 4;
+      expect(row, `w ${w}, ${o.lanesWide} lanes`).toBeLessThanOrEqual(w - clearance);
       expect(layout.footprint[0], `w ${w}, ${o.lanesWide} lanes`).toBeGreaterThanOrEqual(row - 1e-6);
     }
   }
-  // the default shelf keeps its two lanes: 2 × 141 + 14 = 296, 2 mm a side on 300
+  // Two 138 mm lanes, a 3 mm internal gap and one 17 mm outer tongue: 296 mm,
+  // with 2 mm per side on the default 300 mm shelf.
   expect(fitSpace({ w: 300, d: 520, h: 240, front: 0 }, DEFAULTS, { cascade: true })[0].options.lanesWide).toBe(2);
 });

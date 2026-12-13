@@ -1,4 +1,8 @@
-import { zipSync, unzipSync, strToU8 } from "fflate";
+import { measuredPaths } from "./can-paths";
+import type { DeckMark } from "./deck-marks";
+import { zipSync, unzipSync, strToU8, Inflate } from "fflate";
+import { bedFromConfig, parseConfig } from "./profiles";
+import { createAuditAssembly, type AuditAssembly, type AuditDocument, type AuditBuild, type AuditContext } from "./audit";
 
 export interface MeshData {
   name: string;
@@ -39,8 +43,10 @@ export function materializePlacement(mesh: MeshData, placement: PackedPlacement)
   return { name: placement.name, part: placement.part, plate: placement.plate, pos, idx: mesh.idx, bbox: bboxOf(pos) };
 }
 
+export const DEFAULT_PART_GAP = 6;
+
 /** Compatibility boundary for consumers that require baked Float32 coordinates. */
-export function pack(parts: { mesh: MeshData; qty: number }[], bed: [number, number, number], margin: number, gap = 6, keepOut: Rect[] = []): Placement[] {
+export function pack(parts: { mesh: MeshData; qty: number }[], bed: [number, number, number], margin: number, gap = DEFAULT_PART_GAP, keepOut: Rect[] = []): Placement[] {
   const plan = packPlan(parts, bed, margin, gap, keepOut);
   return plan.placements.map((placement) => materializePlacement(plan.geometries[placement.geometry], placement));
 }
@@ -204,7 +210,7 @@ const EPS = 1e-6;
 export type Rect = [number, number, number, number];
 
 /** Whether a box, moved by (dx, dy), comes within `clear` of any of `rects`. */
-const hitsAny = (rects: Rect[], clear: number, [x0, y0, x1, y1]: Rect, dx = 0, dy = 0) =>
+export const hitsAny = (rects: Rect[], clear: number, [x0, y0, x1, y1]: Rect, dx = 0, dy = 0) =>
   rects.some(([kx0, ky0, kx1, ky1]) => x0 + dx < kx1 + clear - EPS && x1 + dx > kx0 - clear + EPS && y0 + dy < ky1 + clear - EPS && y1 + dy > ky0 - clear + EPS);
 
 /** A row of parts across a plate. `height` is set by its first part and never grows. */
@@ -282,7 +288,7 @@ const keepOutFor = (rects: Rect[], margin: number): KeepOut => ({
  * 6 mm gap meet, which comes off the plate as one joined part. Brim is off by default
  * and the packer cannot see the profile, so this is a floor to respect, not a check.
  */
-export function packPlan(parts: { mesh: MeshData; qty: number }[], bed: [number, number, number], margin: number, gap = 6, keepOut: Rect[] = []): PackedPlan {
+export function packPlan(parts: { mesh: MeshData; qty: number }[], bed: [number, number, number], margin: number, gap = DEFAULT_PART_GAP, keepOut: Rect[] = []): PackedPlan {
   if (!bed.every((dimension) => Number.isFinite(dimension) && dimension > 0)) throw new Error("bed dimensions must be finite and positive");
   if (!Number.isFinite(margin) || margin < 0 || !Number.isFinite(gap) || gap < 0 || bed[0] <= 2 * margin || bed[1] <= 2 * margin)
     throw new Error("bed margin and gap must leave a positive printable area");
@@ -451,9 +457,15 @@ export function stlBinary(m: MeshData): Uint8Array {
   return new Uint8Array(buf);
 }
 
-export function stlZip(parts: MeshData[]): Uint8Array {
+export function stlZip(parts: MeshData[], deckMarks: DeckMark[] = []): Uint8Array {
   const files: Record<string, Uint8Array> = {};
   for (const p of parts) { inspectMesh(p, true); files[`${p.name}.stl`] = stlBinary(p); }
+  if (deckMarks.length) files["base-marks.txt"] = strToU8([
+    "BASE PAIRING MARKS — valid within this exported job only",
+    "Read the base underside with the dot at the bottom. Match the number before the dot; the number after it identifies each section.",
+    "Identical interchangeable levels share a code. Levels count upward from the shelf.",
+    "", ...deckMarks.map(mark => `${mark.sourceId}.stl: ${mark.code} — ${mark.uses.join("; ")}${mark.site ? "" : ` — UNMARKED: ${mark.reason}`}`), "",
+  ].join("\n"));
   return zipSync(files, { level: 6 });
 }
 
@@ -498,24 +510,115 @@ const PROFILE = "Metadata/project_settings.config";
  * gets back would not be the one it wrote.
  */
 export function extractProfile(bytes: Uint8Array): Uint8Array {
-  // Inflate only the entry we want, and only if it is a plausible size: a 1 MB
-  // zip of nested zeroes expands to gigabytes and takes the tab with it.
-  let tooLarge = false;
-  const entry = unzipSync(bytes, {
-    filter: (f) => {
-      if (f.name !== PROFILE) return false;
-      tooLarge = f.originalSize! >= 4e6;
-      return !tooLarge;
-    },
-  })[PROFILE];
-  if (tooLarge) throw new Error(`${PROFILE} in that file is over 4 MB - no slicer profile is that big`);
-  if (!entry) throw new Error(`no ${PROFILE} in that file - save a project from Bambu Studio or Orca, not an exported plate`);
-  if (!entry.length) throw new Error(`${PROFILE} in that file is empty - the slicer may not have finished saving`);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  // fflate validates the directory; retain its entry offsets so opaque members
+  // containing ZIP signatures are never searched as if they were local headers.
+  let end = bytes.length - 22;
+  while (end >= 0 && bytes.length - end <= 65558 && view.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0 || bytes.length - end > 65558) throw new Error('invalid zip data');
+  let directoryOffset = view.getUint32(end + 16, true);
+  if (end >= 20 && view.getUint32(end - 20, true) === 0x07064b50) {
+    const zip64End = Number(view.getBigUint64(end - 12, true));
+    if (!Number.isSafeInteger(zip64End) || zip64End < 0 || zip64End + 56 > bytes.length
+      || view.getUint32(zip64End, true) !== 0x06064b50) throw new Error('invalid ZIP64 directory');
+    directoryOffset = Number(view.getBigUint64(zip64End + 48, true));
+  }
+  if (!Number.isSafeInteger(directoryOffset) || directoryOffset < 0 || directoryOffset > bytes.length)
+    throw new Error('invalid ZIP directory offset');
+  let selected: { offset: number; size: number; compression: number } | undefined;
+  unzipSync(bytes, { filter: file => {
+    if (directoryOffset + 46 > bytes.length || view.getUint32(directoryOffset, true) !== 0x02014b50)
+      throw new Error('invalid ZIP directory entry');
+    const nameLength = view.getUint16(directoryOffset + 28, true);
+    const extraLength = view.getUint16(directoryOffset + 30, true);
+    const commentLength = view.getUint16(directoryOffset + 32, true);
+    const extraStart = directoryOffset + 46 + nameLength;
+    const extraEnd = extraStart + extraLength;
+    const next = extraEnd + commentLength;
+    if (next > bytes.length) throw new Error('incomplete ZIP directory entry');
+    if (file.name === PROFILE) {
+      if (selected) throw new Error(`${PROFILE} is ambiguous: multiple profile entries`);
+      if (nameLength !== PROFILE.length || !bytes.subarray(directoryOffset + 46, extraStart).every((value, index) => value === PROFILE.charCodeAt(index)))
+        throw new Error(`${PROFILE} has inconsistent directory metadata`);
+      if (file.originalSize! >= 4e6) throw new Error(`${PROFILE} in that file is over 4 MB - no slicer profile is that big`);
+      let offset = view.getUint32(directoryOffset + 42, true);
+      if (offset === 0xffffffff) {
+        let found = false;
+        for (let extra = extraStart; extra + 4 <= extraEnd;) {
+          const identifier = view.getUint16(extra, true), length = view.getUint16(extra + 2, true);
+          const fieldEnd = extra + 4 + length;
+          if (fieldEnd > extraEnd) throw new Error('incomplete ZIP64 extra field');
+          if (identifier === 1) {
+            const relativeOffset = extra + 4 + (view.getUint32(directoryOffset + 24, true) === 0xffffffff ? 8 : 0)
+              + (view.getUint32(directoryOffset + 20, true) === 0xffffffff ? 8 : 0);
+            if (relativeOffset + 8 > fieldEnd) throw new Error('missing ZIP64 local-header offset');
+            offset = Number(view.getBigUint64(relativeOffset, true)); found = true; break;
+          }
+          extra = fieldEnd;
+        }
+        if (!found) throw new Error('missing ZIP64 local-header offset');
+      }
+      selected = { offset, size: file.size!, compression: file.compression };
+    }
+    directoryOffset = next;
+    return false;
+  } });
+  if (!selected) throw new Error(`no ${PROFILE} in that file - save a project from Bambu Studio or Orca, not an exported plate`);
+  const { offset, size, compression } = selected;
+  if (!Number.isSafeInteger(offset) || offset < 0 || offset + 30 > bytes.length || view.getUint32(offset, true) !== 0x04034b50)
+    throw new Error(`${PROFILE} has an invalid local header`);
+  const flags = view.getUint16(offset + 6, true);
+  if (flags & 1) throw new Error(`${PROFILE} is encrypted`);
+  if (view.getUint16(offset + 8, true) !== compression) throw new Error(`${PROFILE} has inconsistent compression metadata`);
+  const start = offset + 30 + view.getUint16(offset + 26, true) + view.getUint16(offset + 28, true);
+  if (!Number.isSafeInteger(size) || size < 0 || start > bytes.length || start + size > bytes.length)
+    throw new Error(`${PROFILE} has an invalid compressed data range`);
+  if (!(flags & 8)) {
+    const localSize = view.getUint32(offset + 18, true);
+    if (localSize !== 0xffffffff && localSize !== size) throw new Error(`${PROFILE} has inconsistent compressed sizes`);
+  }
+  if (compression === 0) {
+    if (size >= 4e6) throw new Error(`${PROFILE} in that file is over 4 MB - no slicer profile is that big`);
+    if (!size) throw new Error(`${PROFILE} in that file is empty - the slicer may not have finished saving`);
+    return bytes.slice(start, start + size);
+  }
+  if (compression !== 8) throw new Error(`${PROFILE} uses unsupported compression ${compression}`);
+  const chunks: Uint8Array[] = [];
+  let outputSize = 0, inputWithoutOutput = 0;
+  const inflater = new Inflate(data => {
+    if (data.length) inputWithoutOutput = 0;
+    outputSize += data.length;
+    if (outputSize >= 4e6) throw new Error(`${PROFILE} in that file is over 4 MB - no slicer profile is that big`);
+    chunks.push(data);
+  });
+  const inputChunkSize = 1024;
+  for (let consumed = 0; consumed < size; consumed += inputChunkSize) {
+    const count = Math.min(inputChunkSize, size - consumed);
+    inputWithoutOutput += count;
+    try {
+      inflater.push(bytes.subarray(start + consumed, start + consumed + count), consumed + count === size);
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith(PROFILE)) throw error;
+      throw new Error(`${PROFILE} could not be decompressed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    // Bound empty/padding input because Inflate repeatedly copies bytes after
+    // stream end. This policy also rejects unusual legal streams with long runs
+    // of empty blocks; ordinary blocks emit within 64 KiB of input.
+    if (inputWithoutOutput > 128 * 1024) throw new Error(`${PROFILE} has malformed or excessive compressed padding`);
+  }
+  if (!outputSize) throw new Error(`${PROFILE} in that file is empty - the slicer may not have finished saving`);
+  const entry = new Uint8Array(outputSize);
+  let outputOffset = 0;
+  for (const chunk of chunks) { entry.set(chunk, outputOffset); outputOffset += chunk.length; }
   return entry;
 }
 
 /** Multi-plate Bambu/Orca project: geometry baked onto Bambu's plate grid + model_settings.config. */
 export function threeMf(job: Placement[] | PackedPlan, bed: [number, number, number], opts: { profile?: Uint8Array } = {}): Uint8Array {
+  return zipSync(threeMfEntries(job, bed, opts).files, { level: 6 });
+}
+
+function threeMfEntries(job: Placement[] | PackedPlan, bed: [number, number, number], opts: { profile?: Uint8Array }): { files: Record<string, Uint8Array>; gridBed: [number, number, number]; gridSource: AuditDocument["consumerGridSource"] } {
   // Bambu mesh_stat records repairs previously performed, not extant defects.
   // No repairs are performed here, so omit that optional provenance record.
   const { profile } = opts;
@@ -543,12 +646,39 @@ export function threeMf(job: Placement[] | PackedPlan, bed: [number, number, num
     if (bounds[0] < -EPS || bounds[1] < -EPS || bounds[2] < -EPS || bounds[3] > bed[0] + EPS || bounds[4] > bed[1] + EPS || bounds[5] > bed[2] + EPS)
       throw new Error(`${placement.name}: geometry exceeds printable build volume`);
   }
+  // Packing may use a deliberate custom volume. Bambu reconstructs plate origins
+  // from the loaded printer's bed, independently of those local packing bounds.
+  let gridBed = bed;
+  let gridSource: AuditDocument["consumerGridSource"] = "packing";
+  if (profile !== undefined) {
+    try {
+      const area = parseConfig(profile)?.printable_area;
+      if (!Array.isArray(area)) throw new Error("printable_area is absent");
+      const points = area.map(corner => String(corner).split("x").map(Number));
+      if (points.length === 5 && JSON.stringify(points[0]) === JSON.stringify(points[4])) points.pop();
+      const consumerBed = bedFromConfig(profile);
+      if (!consumerBed.every(dimension => Number.isFinite(dimension) && dimension > 0)
+        || points.length !== 4 || points.some(point => point.length !== 2 || !point.every(Number.isFinite)))
+        throw new Error("printable_area or printable_height is unsupported");
+      const corners = new Set(points.map(point => point.join(",")));
+      if (!["0,0", `${consumerBed[0]},0`, `${consumerBed[0]},${consumerBed[1]}`, `0,${consumerBed[1]}`].every(corner => corners.has(corner))
+        || points.some((point, index) => {
+          const next = points[(index + 1) % points.length];
+          return (point[0] === next[0]) === (point[1] === next[1]);
+        })) throw new Error("printable_area is not an origin-zero rectangle");
+      gridBed = consumerBed;
+      gridSource = "profile";
+    } catch (error) {
+      gridSource = "packing-fallback";
+      console.warn(`Cannot determine the consumer plate grid from loaded print settings; using configured packing dimensions ${bed.join(" × ")} mm. Confirm the plate volume in the slicer.`, error);
+    }
+  }
   const nplates = placed.reduce((count, placement) => Math.max(count, placement.plate + 1), 0);
   const objs: string[] = [], build: string[] = [], cfg: string[] = [];
   const plates = new Map<number, number[]>(); // plate -> indices into placed; object id is index + 1
   placed.forEach((p, i) => {
     const id = i + 1;
-    const [ox, oy] = plateOrigin(p.plate, nplates, bed);
+    const [ox, oy] = plateOrigin(p.plate, nplates, gridBed);
     const object = "pos" in p ? objXml(id, p, ox, oy) : objXml(id, (job as PackedPlan).geometries[p.geometry], ox, oy, p);
     objs.push(object.xml);
     build.push(`<item objectid="${id}" transform="1 0 0 0 1 0 0 0 1 0 0 0" printable="1"/>`);
@@ -570,5 +700,106 @@ export function threeMf(job: Placement[] | PackedPlan, bed: [number, number, num
     "Metadata/model_settings.config": strToU8(`<?xml version="1.0" encoding="UTF-8"?><config>${cfg.join("")}</config>`),
   };
   if (profile !== undefined) files[PROFILE] = profile; // byte for byte, exactly as the slicer wrote it
+  return { files, gridBed, gridSource };
+}
+
+
+/** Opt-in audited project. The ordinary synchronous threeMf API and its output stay unchanged. */
+export async function auditedThreeMf(job: PackedPlan, bed: [number, number, number], build: AuditBuild, context: AuditContext,
+  opts: { profile?: Uint8Array; deckMarks?: DeckMark[] } = {}): Promise<Uint8Array> {
+  validateAuditValue({ build, context, deckMarks: opts.deckMarks }, new Set());
+  const captured = JSON.parse(JSON.stringify({ build, context, deckMarks: opts.deckMarks ?? [] })) as { build: AuditBuild; context: AuditContext; deckMarks: DeckMark[] };
+  const snapshot = createAuditAssembly(captured.build, captured.context);
+  validateAuditValue(snapshot, new Set());
+  validateAuditAssembly(snapshot, job);
+  const packingBed: [number, number, number] = [...bed];
+  const { files, gridBed, gridSource } = threeMfEntries(job, packingBed, { profile: opts.profile?.slice() });
+  const nplates = job.placements.reduce((count, placement) => Math.max(count, placement.plate + 1), 0);
+  const printCopies: AuditDocument["printCopies"] = job.placements.map((placement, index) => ({
+    id: `print-${index + 1}`, sourceId: placement.part, objectId: index + 1, plateIndex: placement.plate,
+    rotation90: placement.rotation90, translation: [...placement.translation], gridOrigin: plateOrigin(placement.plate, nplates, gridBed),
+  }));
+  if (!globalThis.crypto?.subtle) throw new Error("Audit export needs Web Crypto; the standard 3MF exporter remains available");
+  const integrity = await Promise.all(["3D/3dmodel.model", "Metadata/model_settings.config", ...(files[PROFILE] ? [PROFILE] : [])].map(async member => {
+    const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(files[member]).buffer);
+    return { member, algorithm: "SHA-256" as const, digest: [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("") };
+  }));
+  const document: AuditDocument = { ...snapshot, ...(captured.deckMarks.length ? {deckMarks:captured.deckMarks} : {}), packingBed, consumerGridBed: [...gridBed], consumerGridSource: gridSource, integrity, printCopies };
+  if (snapshot.context.measuredCans.length) {
+    document.measuredPaths = snapshot.context.measuredCans.map(can => measuredPaths(snapshot.build, can));
+    validateAuditValue(document.measuredPaths, new Set());
+  }
+  const member = "Metadata/can-you-dig-it.audit.json";
+  files[member] = strToU8(JSON.stringify(document));
+  files["[Content_Types].xml"] = strToU8(new TextDecoder().decode(files["[Content_Types].xml"]).replace("</Types>",
+    `<Override PartName="/${member}" ContentType="application/json"/></Types>`));
   return zipSync(files, { level: 6 });
+}
+
+/** Metadata is JSON data: never coerce nonfinite numbers or executable values into it. */
+function validateAuditValue(value: unknown, ancestors: Set<object>): void {
+  if (typeof value === "number") { if (!Number.isFinite(value)) throw new Error("Audit metadata contains a non-finite number"); return; }
+  if (value === null || value === undefined || typeof value === "string" || typeof value === "boolean") return;
+  if (typeof value !== "object") throw new Error("Audit metadata must contain JSON data only");
+  if (ancestors.has(value)) throw new Error("Audit metadata contains a cycle");
+  if (!Array.isArray(value) && Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null)
+    throw new Error("Audit metadata must contain plain records and arrays");
+  ancestors.add(value);
+  for (const child of Array.isArray(value) ? value : Object.values(value)) {
+    if (Array.isArray(value) && child === undefined) throw new Error("Audit metadata arrays cannot contain undefined values");
+    validateAuditValue(child, ancestors);
+  }
+  ancestors.delete(value);
+}
+
+function validateAuditAssembly(assembly: AuditAssembly, job: PackedPlan): void {
+  if (assembly.format !== "can-you-dig-it/audit" || assembly.version !== 1 || assembly.units !== "millimeter"
+    || assembly.coordinates?.front !== "-X" || assembly.coordinates?.left !== "+Y" || assembly.coordinates?.up !== "+Z")
+    throw new Error("Unsupported audit format, version or coordinate frame");
+  if (!["uniform", "mixed", "rows"].includes(assembly.build?.mode)) throw new Error("Unknown audit build mode");
+  const context = assembly.context;
+  if (!context || context.generator?.name !== "can-you-dig-it" || !Array.isArray(context.measuredCans)
+    || !(context.generator.sourceDigest === null || /^[a-f0-9]{64}$/.test(context.generator.sourceDigest)))
+    throw new Error("Invalid audit context or declared source SHA-256");
+  if (context.shelf !== null && (!context.shelf || ![context.shelf.w, context.shelf.d, context.shelf.h].every(value => Number.isFinite(value) && value > 0)
+    || !Number.isFinite(context.shelf.front) || context.shelf.front < 0)) throw new Error("Invalid audit shelf dimensions");
+  for (const can of context.measuredCans) {
+    if (!can || typeof can.label !== "string" || !can.target || can.target.mode !== assembly.build.mode
+      || ![can.overallLength, can.maximumDiameter].every(value => Number.isFinite(value) && value > 0)) throw new Error("Invalid measured can profile");
+    for (const value of [can.straightBodyLength, can.bodyDiameter, can.frontShoulderLength, can.rearShoulderLength])
+      if (value !== null && (!Number.isFinite(value) || value < 0)) throw new Error("Invalid optional can measurement");
+    if ((can.straightBodyLength !== null && can.straightBodyLength > can.overallLength)
+      || (can.bodyDiameter !== null && can.bodyDiameter > can.maximumDiameter)) throw new Error("Can body exceeds its measured envelope");
+    if ((can.straightBodyLength ?? 0) + (can.frontShoulderLength ?? 0) + (can.rearShoulderLength ?? 0) > can.overallLength + EPS)
+      throw new Error("Can body and shoulders exceed the measured overall length");
+    const target = can.target;
+    const validIndex = (index: number, count: number) => Number.isSafeInteger(index) && index >= 0 && index < count;
+    const valid = target.mode === "uniform" && assembly.build.mode === "uniform" ? validIndex(target.laneIndex, assembly.build.options.lanesWide)
+      : target.mode === "mixed" && assembly.build.mode === "mixed" ? validIndex(target.stackIndex, assembly.build.layout.stacks.length)
+      : target.mode === "rows" && assembly.build.mode === "rows" && validIndex(target.rowIndex, assembly.build.layout.rows.length)
+        ? validIndex(target.laneIndex, assembly.build.layout.rows[target.rowIndex].lanes.length) : false;
+    if (!valid) throw new Error("Measured can profile targets an unknown lane");
+  }
+  const sources = new Map<string, { quantity: number; occurrences: number; copies: number }>();
+  for (const source of assembly.sources) {
+    if (typeof source.id !== "string" || !source.id || sources.has(source.id) || !["lane", "lip", "riser", "cover"].includes(source.role)
+      || !source.definition || typeof source.definition.kind !== "string" || !Number.isSafeInteger(source.quantity) || source.quantity < 1)
+      throw new Error(`Invalid or duplicate audit source ${source.id}`);
+    sources.set(source.id, { quantity: source.quantity, occurrences: 0, copies: 0 });
+  }
+  const identifiers = new Set<string>();
+  for (const occurrence of assembly.occurrences) {
+    const source = sources.get(occurrence.sourceId);
+    if (!source || !occurrence.id || identifiers.has(occurrence.id)) throw new Error(`Invalid or duplicate assembly occurrence ${occurrence.id}`);
+    for (const vector of [occurrence.pose?.rotate, occurrence.pose?.translate, occurrence.explodePush])
+      if (!Array.isArray(vector) || vector.length !== 3 || !vector.every(Number.isFinite)) throw new Error(`Invalid pose on ${occurrence.id}`);
+    identifiers.add(occurrence.id); source.occurrences++;
+  }
+  for (const placement of job.placements) {
+    const source = sources.get(placement.part);
+    if (!source || job.geometries[placement.geometry]?.name !== placement.part) throw new Error(`Print copy ${placement.name} has no matching audit source`);
+    source.copies++;
+  }
+  for (const [name, source] of sources) if (source.occurrences !== source.quantity || source.copies !== source.quantity)
+    throw new Error(`Audit source ${name} counts disagree: ${source.quantity} expected, ${source.occurrences} assembled, ${source.copies} printed`);
 }

@@ -1,3 +1,4 @@
+import { uniformFixtureUrl } from "./uniform-fixtures";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { chromium, type Browser, type Page } from "playwright";
 import { serveDist } from "../dev";
@@ -22,7 +23,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await browser?.close(); server?.stop(true); });
 
-async function open(page: Page, fragment = "w=160&d=305&h=254") {
+async function open(page: Page, fragment = "w=168&d=305&h=254", requested = { style: "cascade" as const, tiers: 2, lanesWide: 1, length: 287 }) {
   await page.route("https://fonts.googleapis.com/**", route => route.fulfill({ contentType: "text/css", body: "" }));
   await page.addInitScript(() => {
     const state = window as unknown as PreviewWindow;
@@ -51,7 +52,7 @@ async function open(page: Page, fragment = "w=160&d=305&h=254") {
       }
     };
   });
-  await page.goto(`${address}#${fragment}`); await ready(page);
+  await page.goto(uniformFixtureUrl(`${address}#${fragment}`, requested)); await ready(page);
 }
 async function ready(page: Page) {
   await page.waitForSelector("#dl3mf:not([disabled])", { timeout: 90_000 });
@@ -66,12 +67,13 @@ const arrangement = (options: Options) => ({ cascade: options.cascade, tiers: op
 test("appearance edits preserve a non-first separate-tier arrangement by its actual build semantics", async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   try {
-    await open(page, "w=300&d=520&h=450&layout=1");
+    await open(page, "w=300&d=520&h=450", { style: "cascade", tiers: 4, lanesWide: 2, length: 520 });
     expect(await page.locator(".layout").nth(1).getAttribute("aria-pressed")).toBe("true");
     const separate = page.locator(".layout").filter({ hasText: "separate tiers" });
     expect(await separate.count()).toBe(2);
     await separate.last().click(); await ready(page);
     const previous = arrangement(await lastBuild(page));
+    const requestedTuple = [previous.cascade ? "cascade" : "flat", previous.tiers, previous.lanes, previous.depth];
     expect(previous.cascade).toBe(false);
     expect(await page.locator(".layout[aria-pressed=true]").textContent()).toContain("separate tiers");
     await page.locator("#appearanceOptions > summary").click();
@@ -85,8 +87,7 @@ test("appearance edits preserve a non-first separate-tier arrangement by its act
       const options = await lastBuild(page);
       expect(arrangement(options)).toEqual(previous);
       expect({ value: options[name as keyof Options] }).toEqual({ value: name === "hexR" ? Number(value) : value });
-      const selected = await page.locator(".layout").evaluateAll(elements => elements.findIndex(element => element.getAttribute("aria-pressed") === "true"));
-      await page.waitForFunction(index => new URLSearchParams(location.hash.slice(1)).get("layout") === String(index), selected);
+      await page.waitForFunction(tuple => new URLSearchParams(location.hash.slice(1)).get("arrangement") === JSON.stringify(tuple), requestedTuple);
     }
     // A half-typed value must invalidate exports without discarding arrangement intent.
     const retainedIndex = await page.locator(".layout").evaluateAll(elements => elements.findIndex(element => element.getAttribute("aria-pressed") === "true"));
@@ -98,11 +99,17 @@ test("appearance edits preserve a non-first separate-tier arrangement by its act
     await page.locator("[name='hexR']").pressSequentially("14"); await ready(page);
     expect(arrangement(await lastBuild(page))).toEqual(previous);
     expect(await page.locator(".layout").nth(retainedIndex).getAttribute("aria-pressed")).toBe("true");
-    await page.waitForFunction(index => new URLSearchParams(location.hash.slice(1)).get("layout") === String(index), retainedIndex);
-    // A structural edit during an invalid appearance starts a new arrangement intent.
+    await page.waitForFunction(tuple => new URLSearchParams(location.hash.slice(1)).get("arrangement") === JSON.stringify(tuple), requestedTuple);
+    // Structural conflicts keep the request until an explicit fitting alternative is chosen.
     await page.locator("[name='hexR']").fill("2");
     await page.locator("[name='d']").fill("500");
-    await page.locator("[name='hexR']").fill("14"); await ready(page);
+    await page.locator("[name='hexR']").fill("14");
+    await page.waitForFunction(() => document.getElementById("uniformRequestDetails")!.textContent!.includes("exceeds usable shelf depth"));
+    expect(await page.isDisabled("#dl3mf")).toBe(true);
+    expect(await page.locator('.layout[aria-pressed="true"]').count()).toBe(0);
+    await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get("d") === "500");
+    expect(JSON.parse(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("arrangement")!)).toEqual(requestedTuple);
+    await page.locator(".layout").first().click(); await ready(page);
     expect(await page.locator(".layout").first().getAttribute("aria-pressed")).toBe("true");
     expect(await page.locator("#layouts [role='status']").count()).toBe(0);
   } finally { await page.close(); }

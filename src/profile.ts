@@ -31,23 +31,21 @@ export function readStoredProfile(raw: string | null): StoredProfile | null {
   try {
     const parsed = JSON.parse(raw);
     if (parsed?.v !== FORMAT_VERSION) {
-      console.error(`discarding stored profile: format ${parsed?.v} is not ${FORMAT_VERSION}, import the 3MF again`);
+      console.error(`ignoring stored profile: format ${parsed?.v} is not ${FORMAT_VERSION}, import the 3MF again`);
       return null;
     }
     if (typeof parsed.name === "string" && typeof parsed.configBase64 === "string" && parsed.configBase64.length) {
       const config = fromBase64(parsed.configBase64);
       if (config.length) return { name: parsed.name, config }; // rebuilt, so the type and the check stay in step
     }
-    console.error(`discarding stored profile: expected {name, configBase64}, got ${raw.slice(0, 80)}`);
+    console.error(`ignoring stored profile: expected {name, configBase64}, got ${raw.slice(0, 80)}`);
   } catch (err) {
-    console.error(`discarding stored profile: ${err}`);
+    console.error(`ignoring stored profile: ${err}`);
   }
   return null;
 }
 
-/** Whether anything is stored under our key. loadStoredProfile returns null both for an
- *  absent value and for a corrupt or unreadable one, and only the second is worth
- *  clearing - clearing the first logs a failure about a profile that never existed. */
+/** Whether a saved entry is present. Unusable entries stay stored until explicit Clear. */
 export function hasStoredProfile(): boolean {
   try {
     return localStorage.getItem(PROFILE_KEY) !== null;
@@ -76,10 +74,12 @@ export function saveStoredProfile(profile: StoredProfile): string | null {
   }
 }
 
+/** Remove saved settings; log and propagate a refusal so callers can offer recovery. */
 export function clearStoredProfile(): void {
   try {
     localStorage.removeItem(PROFILE_KEY);
   } catch (err) {
     console.error(`could not clear the saved profile: ${err}`);
+    throw err;
   }
 }

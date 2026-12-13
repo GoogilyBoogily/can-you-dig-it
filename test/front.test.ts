@@ -32,11 +32,11 @@ test("the default lane already cleared it, so its tier does not grow", () => {
 // rested on two of them instead of on its deck; on a Gridfinity base it fouled the floor,
 // whose pocket was cut 1 mm for a protrusion the comment put at 0.58. No single-part
 // snapshot can see it - it only shows up against the deck the tab goes into.
-test("the lip tab ends flush with the deck underside at every slope", () => {
+test("the lip tab clears the blind receiver floor at every slope", () => {
   for (const slope of [0, 3, 7, 10]) {
     const o = { ...DEFAULTS, slope };
     const d = solve(o);
     const stood = stand(buildLip(geo, o, d), lipPose(-d.L / 2, d.tan));
-    expect(stood.boundingBox().min[2]).toBeCloseTo(0, 6);
+    expect(stood.boundingBox().min[2]).toBeCloseTo(K.lipFloor + K.cl + o.fit, 6);
   }
 });

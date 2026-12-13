@@ -8,7 +8,7 @@ export function chuteInset(options: Options): number {
   return options.cascade ? options.canD + 6 + options.wall : 0;
 }
 
-function queueFrontAllowance(options: Options, bottom: boolean): number {
+export function queueFrontAllowance(options: Options, bottom: boolean): number {
   return !options.cascade || bottom ? K.lipInset + K.lipTabT / 2 + CAN_CLEARANCE : CAN_CLEARANCE;
 }
 

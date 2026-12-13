@@ -1,6 +1,6 @@
 import type { Geo } from "../kernel";
-// Pockets in the print face and the rounds on a top edge: the recess a wall's outer
-// face takes down to its web, and a fillet substitute (manifold has none).
+// Print-face pocket sizing and top-edge rounds (a fillet substitute).
+// Production walls now use flush through-cells; recessDepth remains a legacy utility.
 import type { CrossSection as CS, Manifold as M } from "manifold-3d";
 import { K, type Options } from "../model";
 

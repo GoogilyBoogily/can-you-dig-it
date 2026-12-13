@@ -1,5 +1,5 @@
 import { K, type Options, type Derived, type LaneRole, type PlateName, type Vec3 } from "./model";
-import { tierRole, rearTier, laneXe, deckVariant, laneName, gangs, wallVariant } from "./layout";
+import { tierRole, laneHasLip, rearTier, laneXe, deckVariant, laneName, gangs, wallVariant } from "./layout";
 import { platePose, lipPose, riserPose, type Pose } from "./features/pose";
 import { seamKeyBedOffset, wallSeamHeights, coverSeamPositions, coverThicknessOf } from "./features/joints";
 import { queueGeometry } from "./queue";
@@ -60,12 +60,12 @@ function* tierComponents(options: Options, derived: Derived, lane: number, tier:
       push: [0, side * 2 * STEP, 0], wallSide: side > 0 ? "left" : "right",
     };
   }
-  if (!options.cascade || tier === 0) {
+  if (laneHasLip(options, role)) {
     yield { name: "end-lip", role: "lip", source: { kind: "lip" }, pose: lipPose(-derived.L / 2, derived.tan), push: [-2 * STEP, 0, 0] };
   }
 }
 
-function tierHeight(options: Options, derived: Derived, tier: number): number {
+export function tierHeight(options: Options, derived: Derived, tier: number): number {
   return options.cascade ? tier === 0 ? 0 : derived.Hb + (tier - 1) * derived.H : tier * derived.H;
 }
 

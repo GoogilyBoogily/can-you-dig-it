@@ -1,3 +1,4 @@
+import { uniformFixtureUrl } from "./uniform-fixtures";
 // Browser tests for the shareable hash. A unit test cannot see FormData drop an
 // unchecked box, or what the Share button puts on the clipboard; these can.
 import { test, expect, beforeAll, afterAll } from "bun:test";
@@ -67,7 +68,10 @@ test("every option survives the hash, including boxes turned off and the layout 
   await page.locator(".layout").nth(1).click();
   const shared = page.url();
   expect(shared).toContain("cascade=off");
-  expect(shared).toContain("layout=1");
+  const selectedRequest = new URLSearchParams(new URL(shared).hash.slice(1));
+  expect(selectedRequest.get("v")).toBe("6"); expect(selectedRequest.get("mode")).toBe("uniform");
+  expect(selectedRequest.has("layout")).toBe(false);
+  expect(JSON.parse(selectedRequest.get("arrangement")!)).toHaveLength(4);
 
   const again = await browser.newPage();
   await again.goto(shared);
@@ -82,17 +86,22 @@ test("every option survives the hash, including boxes turned off and the layout 
   expect(await again.inputValue("#form [name=across]")).toBe("left");
   expect(await again.inputValue("#form [name=along]")).toBe("front");
   await again.waitForSelector(".layout");
-  expect(await again.locator(".layout").nth(1).getAttribute("aria-pressed")).toBe("true");
-  // Same inputs, same ranking: the recipient sees the layout the sender clicked.
-  expect(await again.locator(".layout").nth(1).textContent()).toBe(await page.locator(".layout").nth(1).textContent());
+  expect(new URLSearchParams(new URL(again.url()).hash.slice(1)).get("arrangement")).toBe(selectedRequest.get("arrangement"));
+  // The concrete construction survives independently of its ranked position.
+  expect(await again.locator('.layout[aria-pressed="true"]').textContent()).toBe(await page.locator('.layout[aria-pressed="true"]').textContent());
   await page.close(); await again.close();
 });
 
 // layouts[-1] is undefined. It used to become the chosen layout: no build, downloads
 // disabled, no message. A layout the list does not have falls back to the best one.
-test("a hash naming a layout that does not exist opens on the best layout", async () => {
+test("an invalid legacy index recovers baseline zero and waits for explicit review", async () => {
   const page = await browser.newPage();
-  await page.goto(`${URL_}#w=160&d=305&h=254&layout=-1`);
+  await page.goto(`${URL_}#w=168&d=305&h=254&layout=-1`);
+  await page.waitForSelector("#confirmUniform:not([hidden])");
+  expect(await page.isDisabled("#dl3mf")).toBe(true);
+  expect(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("layout")).toBe("-1");
+  await page.click("#confirmUniform");
+  expect(JSON.parse(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("arrangement")!)).toEqual(["cascade", 2, 1, 287]);
   await page.waitForSelector(".layout");
   expect(await page.locator(".layout").first().getAttribute("aria-pressed")).toBe("true");
   await page.waitForSelector("#dl3mf:not([disabled])", { timeout: 90000 });
@@ -103,7 +112,7 @@ test("a hash naming a layout that does not exist opens on the best layout", asyn
 // invalid or stopped fitting: "Download 3MF" handed out geometry for numbers that were gone.
 test("an invalid form or a shelf nothing fits takes the old build and its downloads away", async () => {
   const page = await browser.newPage();
-  await page.goto(`${URL_}#w=160&d=305&h=254`);
+  await page.goto(uniformFixtureUrl(`${URL_}#w=168&d=305&h=254`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }));
   await page.waitForSelector("#dl3mf:not([disabled])", { timeout: 90000 });
   await page.fill("#form [name=w]", "10");
   await page.waitForFunction(() => document.getElementById("status")!.textContent!.startsWith("Check your numbers"));
@@ -126,7 +135,7 @@ test("an invalid form or a shelf nothing fits takes the old build and its downlo
 // to beat the browser's [hidden]: every toggle stayed on screen in the part and plate views.
 test("the viewer toggles the view has no use for are off the screen", async () => {
   const page = await browser.newPage();
-  await page.goto(`${URL_}#w=160&d=305&h=254`);
+  await page.goto(uniformFixtureUrl(`${URL_}#w=168&d=305&h=254`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }));
   await page.waitForSelector("#dl3mf:not([disabled])", { timeout: 90000 });
   const visible = async () => Promise.all(["#showCans", "#explode", "#showGrid", "#showBed"].map((id) => page.isVisible(id)));
   expect(await visible()).toEqual([true, true, true, true]);
@@ -142,7 +151,7 @@ test("the viewer toggles the view has no use for are off the screen", async () =
 test("a worker that fails to load keeps its message on the status line", async () => {
   const page = await browser.newPage();
   await page.route("**/worker.js", (route) => route.fulfill({ status: 404 }));
-  await page.goto(`${URL_}#w=160&d=305&h=254`);
+  await page.goto(URL_);
   await page.waitForTimeout(1500); // past the 250 ms build debounce
   expect(await page.textContent("#status")).toContain("geometry engine failed to start");
   await page.close();
@@ -164,7 +173,7 @@ performance.now = () => { if (__armed) { __armed = false; throw new WebAssembly.
       headers: { "content-type": "text/javascript", "cache-control": "no-store" },
     });
   });
-  await page.goto(`${URL_}#w=160&d=305&h=254`);
+  await page.goto(uniformFixtureUrl(`${URL_}#w=168&d=305&h=254`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }));
   await page.waitForFunction(() => /plates · .* built in/.test(document.getElementById("status")!.textContent ?? ""), null, { timeout: 60_000 });
   expect(served).toBe(2);
   await page.close();
@@ -214,13 +223,19 @@ test("the print-settings block is one element, not four siblings", async () => {
 // catalogue is fetched, so they are applied when it lands, not when the hash is read.
 test("a shared link carries the print settings, translucent included", async () => {
   const page = await browser.newPage();
-  await page.goto(`${URL_}#w=600&d=400&h=500`);
+  await page.goto(uniformFixtureUrl(`${URL_}#w=600&d=400&h=500`, { style: "cascade", tiers: 5, lanesWide: 4, length: 354 }));
   await page.waitForSelector("#pickPrinter");
   await page.selectOption("#pickPrinter", "Bambu Lab P2S");
   await page.waitForFunction(() => (document.getElementById("pickNozzle") as HTMLSelectElement).value !== "");
   await page.check("#pickTranslucent");
-  await page.waitForFunction(() => location.hash.includes("translucent=on"), undefined, { timeout: 15000 });
-  const shared = await page.evaluate(() => location.href);
+  const localUrl = page.url();
+  expect(localUrl).not.toContain("machine=");
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.click("#share");
+  await page.waitForFunction(() => document.getElementById("status")!.textContent === "Link copied.");
+  const shared = await page.evaluate(() => navigator.clipboard.readText());
+  expect(page.url()).toBe(localUrl);
+  expect(shared).toContain("translucent=on");
   expect(shared).toContain("machine=");
   expect(shared).toContain("process=");
   expect(shared).toContain("filament=");
@@ -240,7 +255,7 @@ test("a shared link carries the print settings, translucent included", async () 
 test("a burst of edits still leaves Share copying the current numbers", async () => {
   const page = await browser.newPage();
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto(`${URL_}#w=600&d=400&h=500`);
+  await page.goto(uniformFixtureUrl(`${URL_}#w=600&d=400&h=500`, { style: "cascade", tiers: 5, lanesWide: 4, length: 354 }));
   await page.waitForSelector(".layout");
   await page.focus("#form [name=w]");
   for (let i = 0; i < 60; i++) await page.keyboard.press("ArrowUp");
@@ -260,7 +275,7 @@ test("a burst of edits still leaves Share copying the current numbers", async ()
 // still holds.
 test("switching views does not leak GPU buffers", async () => {
   const page = await browser.newPage();
-  await page.goto(`${URL_}#w=600&d=400&h=500`);
+  await page.goto(uniformFixtureUrl(`${URL_}#w=600&d=400&h=500`, { style: "cascade", tiers: 5, lanesWide: 4, length: 354 }));
   await page.waitForSelector("#dl3mf:not([disabled])", { timeout: 90000 });
   await page.waitForSelector("#tabs button");
   const tabs = await page.locator("#tabs button").count();
@@ -293,11 +308,13 @@ test("switching views does not leak GPU buffers", async () => {
 test("a link's print settings survive the load, even if the catalogue never arrives", async () => {
   const page = await browser.newPage();
   await page.route("**/profiles/index.json", (route) => route.abort());
-  const shared = `${URL_}#w=600&d=400&h=500&machine=Bambu+Lab+P2S+0.4+nozzle&process=0.20mm+Standard+%40BBL+P2S&filament=Bambu+PLA+Basic+%40BBL+P2S&translucent=on`;
+  const shared = uniformFixtureUrl(`${URL_}#w=600&d=400&h=500&machine=Bambu+Lab+P2S+0.4+nozzle&process=0.20mm+Standard+%40BBL+P2S&filament=Bambu+PLA+Basic+%40BBL+P2S&translucent=on`, { style: "cascade", tiers: 5, lanesWide: 4, length: 354 });
   await page.goto(shared);
   await page.reload(); // a fragment-only goto is same-document; the module has to re-run
   await page.waitForSelector(".layout");
   await page.waitForFunction(() => document.getElementById("profileNow")!.textContent!.includes("Couldn't load"));
+  await page.fill('[name="front"]', "4");
+  await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get("front") === "4");
   const keys = await page.evaluate(() => {
     const q = new URLSearchParams(location.hash.slice(1));
     return { machine: q.get("machine"), filament: q.get("filament"), translucent: q.get("translucent") };
@@ -328,7 +345,7 @@ test("a stale preset in a link leaves the printer picker usable", async () => {
 // rebuild - it is tens of KB and deliberately not carried.
 test("a shared link does not overwrite the print settings already saved", async () => {
   const page = await browser.newPage();
-  await page.goto(`${URL_}#w=600&d=400&h=500`);
+  await page.goto(uniformFixtureUrl(`${URL_}#w=600&d=400&h=500`, { style: "cascade", tiers: 5, lanesWide: 4, length: 354 }));
   await page.waitForSelector("#pickPrinter");
   await page.selectOption("#pickPrinter", "Bambu Lab X1 Carbon");
   await page.waitForFunction(() => document.getElementById("profileNow")!.textContent!.includes("X1 Carbon"));

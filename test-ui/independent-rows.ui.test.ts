@@ -229,7 +229,10 @@ test("navigation resets row flags and leaves legacy uniform and v2-v4 mixed mode
       expect(new URLSearchParams(new URL(page.url()).hash.slice(1)).has("rows")).toBe(false);
     }
     await navigate(page, `${address}#w=320&d=305&h=254&cascade=off&shareWalls=on&topCover=off`);
-    await page.waitForFunction(() => (document.getElementById("buildMode") as HTMLSelectElement).value === "uniform"); await ready(page);
+    await page.waitForFunction(() => (document.getElementById("buildMode") as HTMLSelectElement).value === "uniform");
+    await page.waitForSelector("#confirmUniform:not([hidden])");
+    expect(await page.isDisabled("#dl3mf")).toBe(true);
+    await page.click("#confirmUniform"); await ready(page);
     expect(await page.locator('[name="rowsShareWalls"]').isChecked()).toBe(false);
     await page.selectOption("#buildMode", "rows"); await ready(page);
     expect(await page.locator('[name="rowsTopCover"]').isChecked()).toBe(true);

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { mkdir } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import { unzipSync } from "fflate";
 import { geo, overhangArea } from "./test/geo";
 import { buildMixedGeometry } from "./src/mixed-geometry";
@@ -72,7 +72,18 @@ const plan = packPlan(samples.map(sample => ({ mesh: sample.mesh, qty: 1 })), be
 if (plan.placements.some(placement => placement.rotation90)) throw new Error("Supplement packer changed the required actual X orientation");
 await Bun.write(project, threeMf(plan, bed, { profile }));
 const sourceSha256 = { ...evidence.sourceSha256, ["qualify-shared-wall-axis-supplement.ts"]: await hash("qualify-shared-wall-axis-supplement.ts") };
-for (const [path, expected] of Object.entries(sourceSha256)) if (await hash(path) !== expected) throw new Error(`Source changed ${path}`);
+for (const [path, expected] of Object.entries(sourceSha256)) {
+  const bytes = await Bun.file(path).bytes();
+  if (createHash("sha256").update(bytes).digest("hex") !== expected) throw new Error(`Source changed ${path}`);
+  const archived = join(destination, "source", path);
+  await mkdir(dirname(archived), { recursive: true });
+  try {
+    await writeFile(archived, bytes, { flag: "wx" });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    if (await hash(archived) !== expected) throw new Error(`Archived source changed ${path}`);
+  }
+}
 await Bun.write(evidencePath, JSON.stringify({ project, projectSha256: await hash(project), sourceSha256,
   placements: plan.placements, samples: samples.map(({ mesh, ...sample }) => sample), requiredFeatures: [],
   purpose: "Actual production missing-X-axis supplement; combine with retained original both-axis coupon matrix; original points/geometry/profile unchanged",

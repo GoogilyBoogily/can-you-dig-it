@@ -52,6 +52,9 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
 .mode-picker { display: grid; gap: 5px; font-size: 13px; color: var(--ink-2); }
 .mixed-stacks { display: grid; gap: 12px; margin: 12px 0; }
 .stack-card { border: 1px solid var(--rule); border-radius: 8px; padding: 10px; background: var(--paper-2); }
+.uniform-request { border: 1px solid var(--rule); border-radius: 8px; padding: 12px; margin: 16px 0; background: var(--paper-2); }
+.uniform-request .row { flex-wrap: wrap; }
+.uniform-request button { font: inherit; color: var(--ink); border: 1px solid var(--rule); border-radius: 5px; background: var(--paper); padding: 7px 12px; min-height: 38px; cursor: pointer; }
 .stack-card h3 { margin: 0 0 8px; font-size: 14px; }
 .stack-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .stack-heading h3 { margin: 0; }
@@ -67,6 +70,8 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
 .stack-depth input { min-height: 44px; }
 .stack-depth output { grid-row: 1; grid-column: 2; color: var(--ink); font-size: 14px; text-align: right; }
 .stack-depth .hint { margin: 0; font-size: 11px; }
+.stack-depth-entry, .stack-depth-recovery { grid-column: 1 / -1; }
+.stack-depth-recovery .hint { margin: 0 0 6px; }
 .stack-card input, .stack-card select { min-width: 0; width: 100%; }
 .stack-options { margin-top: 10px; font-size: 13px; }
 .stack-options summary { cursor: pointer; color: var(--ink); }
@@ -166,7 +171,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 /* Task destinations remain part of one document; navigation never owns the design hash. */
 .task-navigation { display: flex; gap: 8px; padding: 8px 20px; border-bottom: 1px solid var(--rule); background: var(--paper-2); z-index: 5; }
-.task-navigation button, #printRecovery button, .assembly-parts button, .camera-controls button { font: inherit; color: var(--ink); border: 1px solid var(--rule); border-radius: 5px; background: var(--paper-2); padding: 7px 12px; min-height: 38px; cursor: pointer; }
+.task-navigation button, #printRecovery button, .assembly-parts button, .camera-controls button, .file-inspection > header button, .file-inspection > button { font: inherit; color: var(--ink); border: 1px solid var(--rule); border-radius: 5px; background: var(--paper-2); padding: 7px 12px; min-height: 38px; cursor: pointer; }
 .task-navigation .skip-preview { position: absolute; left: -10000px; margin-left: auto; font-size: 12px; }
 .task-navigation .skip-preview:focus-visible { position: static; }
 #setupHeading, #printHeading, #optionsLegend { margin: 0 0 14px; font-size: 18px; }
@@ -209,6 +214,39 @@ button:disabled { opacity: 0.5; cursor: default; }
 .camera-help { position: absolute; bottom: 6px; left: 10px; right: 10px; margin: 0; padding: 3px 6px; border-radius: 4px; color: var(--ink-2); background: var(--paper-2); font-size: 11px; z-index: 2; }
 .camera-help summary { cursor: pointer; }
 .camera-help p { margin: 6px 0 2px; }
+.inspection { flex-basis: 100%; min-width: 0; border: 1px solid var(--rule); border-radius: 6px; padding: 7px 10px; font-size: 13px; background: var(--paper-2); }
+.inspection > summary { cursor: pointer; font-weight: 700; min-height: 26px; }
+.inspection-body { display: grid; gap: 10px; padding-top: 8px; }
+.inspection-body p { margin: 0; }
+.inspection-views, .inspection-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.inspection button { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: 4px; min-height: 38px; padding: 6px 9px; cursor: pointer; }
+.inspection button:disabled { opacity: .5; cursor: default; }
+.inspection-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 14px; }
+.inspection-fields label { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px; min-width: 0; }
+.inspection-fields select { font-size: 13px; }
+.inspection-fields input[type=number] { width: 90px; }
+.inspection-fields input[type=range] { width: 100%; }
+.inspection output { display: block; font-size: 12px; overflow-wrap: anywhere; white-space: normal; }
+.can-envelope > summary { cursor: pointer; font-weight: 700; min-height: 28px; }
+.can-envelope[open] > :not(summary) { margin-top: 10px; }
+.can-envelope-summary span { display: block; margin-top: 6px; }
+.inspection-scale { color: var(--ink-2); }
+.stage:has(.inspection[open]) { position: relative; padding-right: 320px; }
+.stage .inspection[open] { position: absolute; top: 8px; right: 8px; bottom: 8px; width: 304px; max-height: calc(100% - 16px); overflow: auto; }
+.stage .inspection[open] > summary { position: sticky; top: -7px; z-index: 1; padding: 5px 0; background: var(--paper-2); }
+.stage .inspection[open] .inspection-fields { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 761px) and (max-width: 1279px) {
+  .stage:has(.inspection[open]) { display: block; padding-right: 0; overflow-y: auto; }
+  .stage:has(.inspection[open]) .viewer { height: 360px; }
+  .stage .inspection[open] { position: static; width: 100%; max-height: none; overflow: visible; }
+  .stage .inspection[open] > summary { top: 0; }
+}
+@media (max-width: 760px) {
+  .stage:has(.inspection[open]) { padding-right: 0; }
+  .stage .inspection[open] { position: static; width: 100%; max-height: none; overflow: visible; }
+  .inspection-fields { grid-template-columns: minmax(0, 1fr); }
+  .inspection button { min-height: 44px; }
+}
 .result-consequences:empty { display: none; }
 .result-consequences { margin-bottom: 12px; }
 .viewer-message { max-height: calc(100% - 120px); overflow: auto; padding: 12px; font-size: 14px; }
@@ -266,3 +304,27 @@ button:disabled { opacity: 0.5; cursor: default; }
 .part-quantities th, .part-quantities td { padding: 5px 6px; border-bottom: 1px solid var(--rule); text-align: left; }
 .part-quantities tbody th { font-weight: 400; overflow-wrap: anywhere; }
 .part-quantities td { text-align: right; }
+
+/* File inspection owns a separate read-only viewport and keeps the normal stage intact. */
+.file-inspection { width: min(1120px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); box-sizing: border-box; overflow: auto; padding: 20px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); color: var(--ink); }
+.file-inspection::backdrop { background: rgb(0 0 0 / .55); }
+.file-inspection > header { position: sticky; top: 0; z-index: 4; background: var(--paper); padding-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.file-inspection h2 { margin: 0; }
+.file-inspection h3 { overflow-wrap: anywhere; }
+.file-inspection .import-stage { display: block; margin-top: 12px; }
+.file-inspection .viewer { height: 400px; width: 100%; }
+.file-inspection .stagebar { padding: 12px 0 0; }
+.file-inspection .inspection { position: static; width: 100%; max-height: none; }
+.file-inspection .inspection > summary { position: static; }
+.file-inspection input[type="file"] { max-width: 100%; }
+.file-inspection #inspectionFileScope, .file-inspection #inspectionFileScopeDetails, .file-inspection #inspectionFileStatus { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .file-inspection { padding: 12px; width: calc(100vw - 12px); max-height: calc(100dvh - 12px); }
+  .file-inspection > header { align-items: flex-start; flex-wrap: wrap; }
+  .file-inspection .viewer { height: 320px; }
+  .file-inspection > header button, .file-inspection > button { min-height: 44px; }
+}
+
+.file-inspection .import-file-details { margin: 10px 0; padding: 6px 10px; border: 1px solid var(--rule); border-radius: 6px; }
+.file-inspection #inspectionFindings { overflow-wrap: anywhere; }
+.file-inspection .import-file-details summary { cursor: pointer; }

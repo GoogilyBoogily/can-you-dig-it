@@ -17,6 +17,8 @@ afterAll(async () => { await browser?.close(); server?.stop(true); });
 async function ready(page: Page) {
   await page.waitForSelector("#dl3mf:not([disabled])", { timeout: 90_000 });
   expect(await page.locator("#status").textContent()).toContain("built in");
+  // GPU memory is allocated by the queued render frame, after download readiness.
+  await page.waitForFunction(() => (window as unknown as { viewerInfo(): { geometries: number } }).viewerInfo().geometries > 0);
   const information = await page.evaluate(() => (window as unknown as { viewerInfo(): { geometries: number; instances: number } }).viewerInfo());
   expect(information.geometries).toBeGreaterThan(0);
   expect(information.instances).toBeGreaterThan(0);

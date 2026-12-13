@@ -3,17 +3,17 @@ import { estimateVolume } from "./estimate";
 // test/regress.test.ts pins every part to the ref.json snapshot (bun run ref).
 
 import type { CrossSection as CS, Manifold as M } from "manifold-3d";
-import { clearanceOf, coverThicknessOf, earNotchH, tSlotJoint, gangJoint, lipSnap, lipPocket, crossLap, pinJoint, placeSide, earJoint, tabBox, snapTop, pinSnap, tabSnap } from "./features/joints";
+import { clearanceOf, coverThicknessOf, earNotchH, tSlotJoint, gangJoint, lipJoint, lipSeatHeight, crossLap, pinJoint, placeSide, earJoint, tabBox, snapTop, pinSnap, tabSnap } from "./features/joints";
 import { buildSeamKey, seamKeySocket, seamKeyFrameHalfWidth, wallSeamHeights, coverSeamPositions, endWallSnap, endWallTabPositions } from "./features/joints";
 import { sharedWallSnapTop } from "./features/shared-wall";
-import { lay, platePose, riserPose } from "./features/pose";
+import { stand, lay, platePose, riserPose } from "./features/pose";
 import { cellsOf, ligFor, autoR, rowsRadius, ROWS } from "./features/lattice";
-import { recessDepth, roundTop } from "./features/pocket";
+import { roundTop } from "./features/pocket";
 import { gridUnit } from "./features/gridfinity";
 import { cutMixedWallConnection, mixedConnectionBand, type MixedWallConnection } from "./features/mixed-connection";
 import { Geo } from "./kernel";
 import { partManifest } from "./assembly";
-import { tierRole, rearTier, stacksOnTop, laneXe, gangs, deckSides, deckVariant } from "./layout";
+import { tierRole, laneHasLip, rearTier, stacksOnTop, laneXe, gangs, deckSides, deckVariant } from "./layout";
 export { tierRole, rearTier, laneXe, deckSides, deckVariant, laneName } from "./layout";
 import { chuteInset, queueGeometry, minimumQueueLength } from "./queue";
 import { K, DENSITY, gridCells, gridSpan, type Options, type Derived, type Side, type LaneRole, type PlateName } from "./model";
@@ -36,7 +36,7 @@ const pinKeepOut = (options: Options) => K.tabW / 2
 
 /** Where a wall's lattice field starts. A hexagon only lands a 60° tip over an ear notch;
  *  a square's or a slat's bottom edge, or a circle's chord, would be a 1.25 mm bridge
- *  across 12.5 mm, so every other pattern starts above the recess pads that guard the
+ *  across 12.5 mm, so every other pattern starts above the solid bands that guard the
  *  tab roots (notchH + padRise). Hex keeps the border so its snapshot does not move. */
 const fieldBottom = (o: Options) => (o.pattern === "hex" ? K.border : earNotchH(clearanceOf(o)) + K.padRise);
 
@@ -395,13 +395,15 @@ export interface Lane {
 
 const round1 = (v: number) => Math.round(v * 10) / 10;
 
-/** Where the gang tongues go: one in the middle of every stretch of rail between the end
+/** Where the gang tongues go: one in each stretch of rail between the end
  *  ears that is clear of everything else under a wall - an ear's width and a 4 mm web from
  *  each ear (both walls notch over a tongue), the ears' own margin from the pins at ±px
- *  and from a seam, and off the lip pockets. The ears keep their places, so every ear is
+ *  and from a seam, and off the lip pockets. Retain safe midpoints; on narrow decks,
+ *  move or omit only those whose grown sockets leave too little material beside a splice.
+ *  The ears keep their places, so every ear is
  *  an ear on both sides: a tongue in an ear's place left the -Y wall of the row's end
  *  lane with nothing under it, and every deck's -Y edge hanging off one ear. */
-function tonguesOf(d: Derived, tabs: number[], lipx: number): number[] {
+function tonguesOf(options: Options, d: Derived, tabs: number[], lipx: number): number[] {
   const blocked: [number, number][] = [
     ...tabs.map((t): [number, number] => [t - K.earW - 4, t + K.earW + 4]),
     [d.px - tabClear, d.px + tabClear], [-d.px - tabClear, -d.px + tabClear],
@@ -410,15 +412,33 @@ function tonguesOf(d: Derived, tabs: number[], lipx: number): number[] {
   if (d.split) for (const seam of d.seams) blocked.push([seam - tabClear, seam + tabClear]);
   for (const position of d.pinPositions) blocked.push([position - tabClear, position + tabClear]);
   blocked.sort((a, b) => a[0] - b[0]);
-  const tongues: number[] = [];
+  const intervals: [number, number][] = [];
   let from = Math.min(...tabs);
   const to = Math.max(...tabs);
   for (const [lo, hi] of blocked) {
-    if (lo > from && from < to) tongues.push(round1((from + Math.min(lo, to)) / 2));
+    if (lo > from && from < to) intervals.push([from, Math.min(lo, to)]);
     from = Math.max(from, hi);
   }
-  if (from < to) tongues.push(round1((from + to) / 2));
-  return tongues;
+  if (from < to) intervals.push([from, to]);
+  const clearance = clearanceOf(options);
+  // The closest corners of the two grown socket heads can be separated in
+  // both X and Y. Preserve a safe diagonal web as well as a wide clear rail.
+  const transverseGap = d.IW / 2 - (K.spliceDepth + clearance) - (K.spliceTip / 2 + clearance);
+  const roundingAllowance = 4 * Number.EPSILON * Math.max(1, d.IW, d.L);
+  if (!d.split || transverseGap >= K.ligMin - roundingAllowance) return intervals.map(([lo, hi]) => round1((lo + hi) / 2));
+  const positiveTransverseGap = Math.max(0, transverseGap);
+  const requiredLongitudinalGap = Math.sqrt((K.ligMin - positiveTransverseGap) * (K.ligMin + positiveTransverseGap));
+  const beforeSeam = K.gangHead / 2 + clearance + K.spliceDepth + clearance + requiredLongitudinalGap;
+  return intervals.flatMap(([lo, hi]) => {
+    const original = round1((lo + hi) / 2);
+    if (d.seams.every(seam => original <= seam - beforeSeam + roundingAllowance || original >= seam + tabClear - roundingAllowance)) return [original];
+    // The original interval already excludes each seam and its rear side.
+    // Only its front end can need clipping to the deeper socket protection.
+    const maximum = Math.min(hi, ...d.seams.filter(seam => seam > lo).map(seam => seam - beforeSeam));
+    // Round inward, so a tenth-mm coordinate never consumes the protected web.
+    const first = Math.ceil((lo - roundingAllowance) * 10) / 10, last = Math.floor((maximum + roundingAllowance) * 10) / 10;
+    return first <= last ? [Math.max(first, Math.min(original, last))] : [];
+  });
 }
 
 export function laneOf(o: Options, d: Derived, role: LaneRole): Lane {
@@ -449,7 +469,7 @@ export function laneOf(o: Options, d: Derived, role: LaneRole): Lane {
   const fixedTabs = [...endTabs, ...seamTabs.filter(position => endTabs.every(tab => Math.abs(position - tab) >= K.earW + 2 * K.ligMin))];
   const tabs = [...fixedTabs, ...interior.filter(position => clear(position)
     && (seams.length <= 1 || fixedTabs.every(tab => Math.abs(position - tab) >= K.earW + 2 * K.ligMin)))];
-  const tongues = gangs(o) ? tonguesOf(d, tabs, lipx) : [];
+  const tongues = gangs(o) ? tonguesOf(o, d, tabs, lipx) : [];
   const ties = new Set<number>([round1(lipx), ...interior]);
   for (const seam of seams) ties.add(round1(seam - K.spliceDepth / 2));
   const tw = minimal ? K.minimalT : 8;
@@ -476,8 +496,8 @@ export function laneOf(o: Options, d: Derived, role: LaneRole): Lane {
 const widestTongues = (o: Options) =>
   Math.max(...Array.from({ length: o.lanesWide }, (_, lane) => deckSides(o, lane).filter((side) => side === "tongue").length));
 
-/** Tongues on the row's outer sides: each stands gangReach past its wall, less the gap a
- *  pitch already holds. What the solver charges the shelf. */
+/** Count selected outer tongues. Actual presence depends on the role's tongue schedule;
+ *  an emitted tongue extends gangReach beyond its outer wall. */
 export const outerTongues = (o: Options) => (gangs(o) ? [o.left, o.right].filter((side) => side === "tongue").length : 0);
 /** How far a tongue runs past its own wall's outer face: the gap, the neighbour's wall
  *  and the T inside the neighbour's rail. */
@@ -499,7 +519,7 @@ export function buildDeck(g: Geo, o: Options, d: Derived, ln: Lane, sides: [Side
   // ears runs out under both walls into a T socket in the neighbour's rail; both walls
   // notch over it and it stands on both wall tops below
   const adds = [g.prismY(deckProfile(g, d, ln), IW, -IW / 2)];
-  const earJ = earJoint(g, { wall: o.wall, through: ln.dhi, clearance: clearanceOf(o) });
+  const earJ = earJoint(g, { wall: o.wall, through: Math.max(ln.dhi, K.lipGuardHeight), clearance: clearanceOf(o) });
   const cuts: M[] = [];
   for (const tx of ln.tabs) adds.push(placeSide(earJ.ear, 1, tx, d.py, 0), placeSide(earJ.ear, -1, tx, -d.py, 0));
   if (ln.tongues.length) {
@@ -535,7 +555,10 @@ export function buildDeck(g: Geo, o: Options, d: Derived, ln: Lane, sides: [Side
     for (let i = 0; i + 1 < ln.edges.length; i += 2) {
       const a = ln.edges[i], b = ln.edges[i + 1];
       if (b - a <= 12) continue;
-      cuts.push(g.box(b - a, 2 * d.railHy, ln.dhi + 4, (a + b) / 2, 0, ln.dhi / 2 + 1));
+      // Keep a deck-height centre support for cans with a shorter straight body.
+      // The existing split, receiver and base cuts still own their cavities.
+      for (const side of [-1, 1]) cuts.push(g.box(b - a, d.railHy - K.minimalT / 2, ln.dhi + 4,
+        (a + b) / 2, side * (d.railHy + K.minimalT / 2) / 2, ln.dhi / 2 + 1));
       if (minimal) for (const sy of [1, -1]) {
         const face = g.rect(a, sy * (IW / 2 - strip), b, sy * IW / 2);
         cuts.push(g.prismZ(face, ln.dhi + 4, K.deckLo));
@@ -544,11 +567,11 @@ export function buildDeck(g: Geo, o: Options, d: Derived, ln: Lane, sides: [Side
       }
     }
   }
-  const lip = lipSnap(g, lipTabLength(d), clearanceOf(o));
-  for (const sy of [1, -1]) {
-    for (const tx of ln.tabs) cuts.push(placeSide(earJ.slot, sy, tx, sy * d.py, 0));
-    const pocket = lipPocket(g, clearanceOf(o), 40, 10);
-    cuts.push(pocket.translate([ln.lipx, sy * d.lipy, 0]), lip.flare.translate([ln.lipx, sy * d.lipy, 0]));
+  const receiver = lipJoint(g, { seatHeight: lipSeatHeight(d.tan), insideWidth: IW, clearance: clearanceOf(o), concealed: laneHasLip(o, ln.bottom ? "bottom" : ln.top ? "top" : "mid") });
+  adds.push(...receiver.guards.map(guard => guard.translate([ln.lipx, 0, 0])));
+  for (const side of [1, -1]) {
+    for (const position of ln.tabs) cuts.push(placeSide(earJ.slot, side, position, side * d.py, 0));
+    cuts.push(receiver.pocket.translate([ln.lipx, side * d.lipy, 0]), receiver.flare.translate([ln.lipx, side * d.lipy, 0]));
   }
   const endSnap = endWallSnap(g, { height: ln.te, wall: o.wall, clearance: clearanceOf(o) });
   for (const position of endWallTabPositions(IW)) cuts.push(endSnap.slot.translate([ln.xe, position, 0]));
@@ -626,8 +649,7 @@ function snapKeepOuts(g: Geo, d: Derived, ln: Lane, c: number, pins?: WallPinFea
   ];
 }
 
-/** The lattice through the wall and the recess of its outer face down to a web, both
- *  clear of the seam's border and the corner slot's column. */
+/** Through-cells keep both faces flush and symmetric, clear of joints and seams. */
 function wallPerforation(g: Geo, o: Options, d: Derived, ln: Lane, sy: number, c: number, notchH: number, connection?: MixedWallConnection, pins?: WallPinFeatures): M[] {
   const { L, IW, OW } = d;
   const H = ln.H, b = K.border;
@@ -643,26 +665,6 @@ function wallPerforation(g: Geo, o: Options, d: Derived, ln: Lane, sy: number, c
   const wcells = cellsOf(g, o.pattern, d.hexR, d.lig, panel, keep);
   if (wcells) cuts.push(g.prismY(wcells, o.wall + 2, y0 - 1));
 
-  // recess the outer face over the lattice field to a web, inside a frame: the border
-  // stays full thickness round it, and along the bottom it runs up past the ear notches
-  // by padRise, so every tab root and notch sits in a full-thickness wall and the bottom
-  // edge is one straight band. Until 2026-09-22 the recess ran down through the bottom
-  // border with a pad left over each notch - eleven posts along the edge of a face you
-  // look at. The minimal web is four 0.42 mm lines, the same floor as the ligament
-  // width: two perimeters a side, no infill
-  const rd = recessDepth(o);
-  if (rd) {
-    const field = panel.subtract(g.cs2d(...keep));
-    for (const comp of field.decompose()) {
-      const { min: [gx0], max: [gx1] } = comp.bounds();
-      const tab = tabSnap(c, notchH, K.tabW);
-      const rootTop = notchH + K.snapLen - tab.peak;
-      const frameTop = Math.max(notchH + K.padRise, rootTop + K.ligMin);
-      let face = g.rect(gx0, frameTop, gx1, H - b).subtract(endNotch);
-      if (connectionBand) face = face.subtract(connectionBand);
-      cuts.push(g.prismY(face, rd + 1, sy > 0 ? OW / 2 - rd : -OW / 2 - 1));
-    }
-  }
   return cuts;
 }
 
@@ -675,7 +677,7 @@ function wallPerforation(g: Geo, o: Options, d: Derived, ln: Lane, sy: number, c
 export function buildEndWall(g: Geo, o: Options, d: Derived, ln: Lane): M {
   const { IW } = d;
   const { xe, te, ewh, H } = ln;
-  const b = K.border, xo = xe + o.wall;
+  const b = K.border;
   const lap = crossLap(g, { wall: o.wall, lapZ: ln.lapZ, H, clearance: clearanceOf(o) });
   const adds = [g.box(o.wall, IW, ewh - te, xe + o.wall / 2, 0, (ewh + te) / 2)];
   for (const sy of [1, -1]) adds.push(lap.male.translate([xe, sy * d.py, 0]));
@@ -690,9 +692,6 @@ export function buildEndWall(g: Geo, o: Options, d: Derived, ln: Lane): M {
     const gy0 = -IW / 2 + b, gy1 = IW / 2 - b;
     const ecells = cellsOf(g, o.pattern, d.hexR, d.lig, g.rect(gy0, te + b, gy1, ewh - b), []);
     if (ecells) cuts.push(g.prismX(ecells, o.wall + 2, xe - 1));
-    const rd = recessDepth(o);
-    // framed like the side walls': the border stays full thickness along the bottom too
-    if (rd) cuts.push(g.prismX(g.rect(gy0, te + b, gy1, ewh - b), rd + 1, xo - rd));
   }
   return g.assemble(adds, cuts);
 }
@@ -743,41 +742,29 @@ function sectionedPlate(name: PlateName, sections: M[]): Plate {
   return { name, sections };
 }
 
-/** How deep the lip's tab drops: the deck's thickness at the lip pocket, so the tab ends
- *  flush with the underside at every slope. */
-const lipTabLength = (d: Derived) => K.deckLo + K.lipInset * d.tan;
-
-/** The dispense lip, flat on its back: blade x ∈ [-lipH, 0], tabs past x = 0 in the bed
- *  plane, the scoop a vertical cylinder past the top edge. The face-up edges round, and
- *  that face goes toward the cans. */
+/** Concealed dispense lip, can-side face down for printing. The front facade hides
+ * the snap reliefs and meets the deck guards across the fixed cosmetic reveal. */
 export function buildLip(g: Geo, o: Options, d: Derived): M {
-  const t = K.lipTabT;
-  // The tab is as long as the deck is thick where it drops through, so it ends flush with
-  // the underside at every slope. The viewer stands the lip up with ry = 90 degrees, which
-  // maps (x, y, z) to (z, y, -x): this x is the insertion depth, and the t is what has to
-  // fit the pocket, lipTabT plus the clearance a side. A fixed 6 protruded by 2 - 8*tan -
-  // up to a 2 mm stud at slope 0.
-  const tabLen = lipTabLength(d);
-  // The blade drops between the wall inner faces, so its width is a clearance like any
-  // other: K.cl + fit a side. It was a flat 0.5 mm a side however the fit was set, then
-  // 0.5 + fit; now the same 0.25 every other joint gets.
-  const outline = g.roundedRect(K.lipH, d.IW - 2 * clearanceOf(o), 2.4).translate([-K.lipH / 2, 0]);
-  let blade = roundTop(g, g.prismZ(outline, t), outline, t, 2);
+  const clearance = clearanceOf(o);
+  const seatHeight = lipSeatHeight(d.tan);
+  const joint = lipJoint(g, { seatHeight, insideWidth: d.IW, clearance, concealed: true });
+  const outline = g.roundedRect(K.lipH, d.IW - 2 * clearance, 2.4).translate([-K.lipH / 2, 0]);
+  let blade = g.prismZ(outline, K.lipTabT);
   if (d.tan > 0) {
-    // Standing maps print (x, z) to (z, -x). Past the pocket centre,
-    // the uphill deck rises into the blade by (z - t/2) * tan.
-    // Relieve only the blade, before adding the snap tabs and their roots.
-    const seat = g.poly([[0, t / 2], [0, t], [-t / 2 * d.tan, t]]);
-    blade = g.diff(blade, [g.prismY(seat, d.IW + 2, -d.IW / 2 - 1)]);
+    const slopeRelief = g.poly([[0, K.lipTabT / 2], [0, K.lipTabT], [-K.lipTabT / 2 * d.tan, K.lipTabT]]);
+    blade = g.diff(blade, [g.prismY(slopeRelief, d.IW + 2, -d.IW / 2 - 1)]);
+    const straightWidth = d.IW - 2 * clearance - 4.8;
+    blade = g.union([blade, g.prismY(g.poly([[0, 0], [K.lipTabT / 2 * d.tan, 0], [0, K.lipTabT / 2]]), straightWidth, -straightWidth / 2)]);
   }
-  const parts = [blade];
-  const snap = lipSnap(g, tabLen, clearanceOf(o));
-  const cuts = [g.cyl(22, t + 2, -K.lipH - 12, 0, -1, 64)]; // the scoop
-  for (const sy of [1, -1]) {
-    parts.push(snap.tab.translate([0, sy * d.lipy, 0]));
-    cuts.push(snap.relief.translate([0, sy * d.lipy, 0]));
-  }
-  return g.assemble(parts, cuts);
+  const core = g.assemble([blade, ...[-1, 1].map(sign => joint.tab.translate([0, sign * d.lipy, 0]))],
+    [g.cyl(22, K.lipTabT + 2, -K.lipH - 12, 0, -1, 64), ...[-1, 1].map(sign => joint.relief.translate([0, sign * d.lipy, 0]))]);
+  const originalPose = { rotate: [0, 90, 0] as [number, number, number], translate: [-K.lipTabT / 2, 0, seatHeight] as [number, number, number] };
+  const seatedCore = stand(core, originalPose);
+  const upper = seatedCore.trimByPlane([0, 0, 1], K.lipGuardHeight + K.lipFacadeGap);
+  const facade = upper.translate([-clearance - K.ligMin, 0, 0]);
+  const standing = g.union([seatedCore, facade]);
+  const rearFace = K.lipTabT / 2;
+  return standing.translate([-rearFace, 0, -seatHeight]).rotate([0, 90, 0]);
 }
 
 /** A foot under a wall at ±px: as thick as the wall, since the deck starts at the wall's
@@ -798,8 +785,8 @@ function buildRiser(g: Geo, o: Options, h: number): M {
  *  the alignment put it), a foot under every cell, and the riser's boss at ±px for the
  *  walls, which stand on the floor. The
  *  deck's underside is one plane with the wall bottoms, so every cut it has stops at
- *  z = 0; the lip's tab now ends flush with the pan, and its pocket keeps 1 mm of
- *  clearance under it for the fit. Prints as it sits, feet down, like every bin. */
+ *  z = 0. The concealed lip keeps its blind 0.8 mm receiver floor above the unit;
+ *  no extra through-pocket is cut into that floor. Prints feet down, like every bin. */
 function buildGridDeck(g: Geo, o: Options, d: Derived, ln: Lane, deck: M): M {
   const unit = gridUnit(g, d, o.magnets, clearanceOf(o));
   const adds = [deck, unit.floor];
@@ -809,7 +796,6 @@ function buildGridDeck(g: Geo, o: Options, d: Derived, ln: Lane, deck: M): M {
   const boss = tabBox(g, K.pinH, o.wall, 0);
   for (const position of d.pinPositions) for (const sy of [1, -1]) adds.push(placeSide(boss, sy, position, sy * d.py, 0));
   const cuts = [...unit.pockets];
-  for (const sy of [1, -1]) cuts.push(lipPocket(g, clearanceOf(o), 2, 0).translate([ln.lipx, sy * d.lipy, 0]));
   const out = g.assemble(adds, cuts);
   return out;
 }
@@ -845,8 +831,11 @@ export function buildCover(g: Geo, o: Options, d: Derived, finishedThickness = c
   // A flat top tier loads from the front over its lip and keeps a whole cover.
   const keep: CS[] = [];
   if (o.cascade) {
-    const windowL = o.canD + 8;
-    const window = g.roundedRect(windowL, d.IW, 6).translate([laneXe(o, d) - windowL / 2, 0]);
+    // The corner must stay outside the full cylinder's rectangular loading
+    // projection, including all axial play. Its radius cannot exceed the end margin.
+    const windowEndClearance = 4;
+    const windowLength = o.canD + 2 * windowEndClearance;
+    const window = g.roundedRect(windowLength, d.IW, windowEndClearance).translate([laneXe(o, d) - windowLength / 2, 0]);
     cuts.push(g.prismZ(window, t + 2, -1));
     keep.push(window.offset(4, "Miter"));
   }

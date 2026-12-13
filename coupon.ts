@@ -1,10 +1,10 @@
 // A joint coupon: every joint the default lane uses, cut out of the real parts, on print
 // plates. Print it before the full job; if these bind or rattle, so will
 // the lane. Pieces are windows on the top lane's parts in the lane frame, laid flat the
-// way their plates print, so each carries its plate's frame, recess and fit. It prints the
+// way their plates print, so each carries its plate's frame, pattern and fit. It prints the
 // way the lane will: translucent PETG (1 wall, solid, 60 °C bed) on the smooth PEI plate.
 //
-//   bun run coupon.ts                    # P2S 0.4, 0.20mm Standard, PETG Translucent, fit 0
+//   bun run coupon.ts                    # P3C 0.4, 0.20mm Standard, PETG Translucent, fit 0
 //   bun run coupon.ts "Bambu Lab X1 Carbon 0.4 nozzle"
 //
 // What goes together:
@@ -33,7 +33,7 @@ import { lay, platePose } from "./src/features/pose";
 import { pack, threeMf, meshDataOf, inspectMesh } from "./src/export";
 import { composeProfile, defaultPicks, filamentsFor, bedFromConfig, keepOutFromConfig, type ProfileIndex } from "./src/profiles";
 
-const machine = process.argv[2] ?? "Bambu Lab P2S 0.4 nozzle";
+const machine = process.argv[2] ?? "Bambu Lab P3C 0.4 nozzle";
 // Keep the previous print's evidence intact. A caller can supply a fresh output path
 // as the third argument; otherwise an existing coupon is preserved beside the new run.
 const out = process.argv[3] ?? (await Bun.file("coupon.3mf").exists() ? `.slice/coupon-${Date.now()}/coupon.3mf` : "coupon.3mf");
@@ -66,6 +66,9 @@ const layLeft = (m: M) => lay(m, platePose("wall-left", d.IW, 0));
 const turned = (m: M) => m.rotate([0, 0, 90]);
 
 const deck = buildDeck(g, o, d, ln);
+// The dispense lip belongs to the bottom tier; upper cascade decks have no lip guards.
+const lipLane = laneOf(o, d, "bottom");
+const lipDeck = buildDeck(g, o, d, lipLane);
 const wall = buildWall(g, o, d, ln, 1); // the +Y wall: the one the gang tongue runs out under
 const [deckFront, deckRear] = splitDeck(g, o, d, ln, deck);
 const [coverFront, coverRear] = buildCover(g, o, d);
@@ -100,9 +103,10 @@ const pieces: { name: string; mesh: M; qty: number }[] = [
   { name: "coupon-wall-ear", mesh: layLeft(cut(wall, ear - 20, ear + 20, -1, wallFoot)), qty: 1 },
   { name: "coupon-splice-front", mesh: cut(deckFront, -17, 1), qty: 1 },
   { name: "coupon-splice-rear", mesh: cut(deckRear, -12, 17), qty: 1 },
-  // no tie in this stretch, so the window is two rails: the tongue's and the socket's
-  { name: "coupon-gang-tongue", mesh: cut(deck, tongue - 22, tongue + 22, undefined, undefined, 0, BIG), qty: 1 },
-  { name: "coupon-gang-socket", mesh: cut(deck, tongue - 22, tongue + 22, undefined, undefined, -BIG, 0), qty: 1 },
+  // No tie in this stretch: crop each outer rail at its inner edge so the new
+  // centre stringer does not become a disconnected fragment of a gang-only coupon.
+  { name: "coupon-gang-tongue", mesh: cut(deck, tongue - 22, tongue + 22, undefined, undefined, d.railHy, BIG), qty: 1 },
+  { name: "coupon-gang-socket", mesh: cut(deck, tongue - 22, tongue + 22, undefined, undefined, -BIG, -d.railHy), qty: 1 },
   { name: "coupon-wall-tongue", mesh: layLeft(cut(wall, tongue - 22, tongue + 22, -1, wallFoot)), qty: 1 },
   { name: "coupon-wall-pin-top", mesh: layLeft(cut(wall, pin - 20, pin + 20, ln.H - wallFoot, ln.H + 10)), qty: 1 },
   { name: "coupon-wall-pin-bottom", mesh: layLeft(cut(wall, pin - 20, pin + 20, -1, wallFoot)), qty: 1 },
@@ -110,7 +114,7 @@ const pieces: { name: string; mesh: M; qty: number }[] = [
   { name: "coupon-end-wall-corner", mesh: lay(cut(endWall, -BIG / 2, BIG / 2, undefined, undefined, d.py - 30, BIG), platePose("end-wall", 0, ln.xe)), qty: 1 },
   { name: "coupon-wall-corner", mesh: layLeft(cut(wall, ln.xe - 25, BIG, ln.lapZ - 15)), qty: 1 },
   { name: "coupon-lip", mesh: buildLip(g, o, d), qty: 1 },
-  { name: "coupon-lip-pocket", mesh: cut(deck, ln.xd - 1, ln.lipx + 14), qty: 1 },
+  { name: "coupon-lip-pocket", mesh: cut(lipDeck, lipLane.xd - 1, lipLane.lipx + 14), qty: 1 },
   { name: "coupon-pitch-deck-x", mesh: pitchDeck, qty: 1 },
   { name: "coupon-pitch-wall-x", mesh: pitchWall, qty: 1 },
   { name: "coupon-pitch-deck-y", mesh: turned(pitchDeck), qty: 1 },
@@ -124,8 +128,8 @@ const pieces: { name: string; mesh: M; qty: number }[] = [
   { name: "coupon-end-slot", mesh: cut(deck, ln.xe - 10, ln.xe + o.wall + 3, undefined, undefined, endTabPosition - 14, endTabPosition + 14), qty: 1 },
   { name: "coupon-tight-deck-ear", mesh: cut(tightDeck, tightEar - 20, tightEar + 20), qty: 1 },
   { name: "coupon-tight-wall-ear", mesh: layLeft(cut(tightWall, tightEar - 20, tightEar + 20, -1, wallFoot)), qty: 1 },
-  { name: "coupon-mirrored-gang-tongue", mesh: cut(mirroredDeck, tongue - 22, tongue + 22, undefined, undefined, -BIG, 0), qty: 1 },
-  { name: "coupon-mirrored-gang-socket", mesh: cut(mirroredDeck, tongue - 22, tongue + 22, undefined, undefined, 0, BIG), qty: 1 },
+  { name: "coupon-mirrored-gang-tongue", mesh: cut(mirroredDeck, tongue - 22, tongue + 22, undefined, undefined, -BIG, -d.railHy), qty: 1 },
+  { name: "coupon-mirrored-gang-socket", mesh: cut(mirroredDeck, tongue - 22, tongue + 22, undefined, undefined, d.railHy, BIG), qty: 1 },
 ];
 // Match the production flat-pack rule on the actual clipped pieces: no downward face
 // flatter than 45 degrees away from the bed. Clipping a real joint can otherwise leave

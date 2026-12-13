@@ -2,6 +2,8 @@
 // three presets it names are flattened (the CLI segfaults on bare system preset names)
 // and its "(modified)" keys are copied back on top, because presets loaded on the command
 // line beat the 3MF and would silently drop them. Prints Bambu's time and grams per plate.
+// Multi-material edits can be shared or have one value per filament. An expanded
+// multi-variant edit that needs Bambu's option-specific slot map fails before slicing.
 //
 //   bun .claude/skills/slicing-with-bambu-cli/slice-3mf.ts coupon.3mf    # all plates
 //   bun .claude/skills/slicing-with-bambu-cli/slice-3mf.ts coupon.3mf 2  # plate 2 only
@@ -9,9 +11,10 @@
 // BAMBU_APP overrides the app bundle, BAMBU_PROFILES the preset folder (as in profiles.ts).
 // Evidence goes to a fresh <repo>/.slice/<name>-<unique>/; previous runs are preserved.
 import { $ } from "bun";
+import { loadBambuPresets } from "../../../src/bambu-presets";
 import { unzipSync, strFromU8 } from "fflate";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
 const [file, plate = "0"] = process.argv.slice(2);
@@ -41,19 +44,7 @@ const modelSettings = strFromU8(archive["Metadata/model_settings.config"] ?? new
 const plateCount = [...modelSettings.matchAll(/<plate>/g)].length;
 if (!plateCount || selectedPlate > plateCount) throw new Error(`${file}: requested plate ${plate} but found ${plateCount} declared plates. Artifacts: ${out}`);
 
-// ponytail: same flatten as slice.ts; lift both into one module if a third copy appears
-const presets = new Map<string, any>();
-for (const kind of ["machine", "process", "filament"])
-  for (const name of readdirSync(`${PRESETS}/${kind}`).filter((f) => f.endsWith(".json"))) {
-    const preset = await Bun.file(`${PRESETS}/${kind}/${name}`).json();
-    presets.set(`${kind}/${preset.name}`, preset);
-  }
-const flatten = (kind: string, name: string): any => {
-  const preset = presets.get(`${kind}/${name}`);
-  if (!preset) throw new Error(`no ${kind} preset named ${name} in ${PRESETS}`);
-  const { inherits, ...own } = preset;
-  return inherits ? { ...flatten(kind, inherits), ...own } : own;
-};
+const presets = await loadBambuPresets(PRESETS);
 
 // different_settings_to_system: [0] process, [1..n] filaments, [n+1] printer, each ";"-joined
 const modified = (index: number): Record<string, unknown> => Object.fromEntries(
@@ -64,12 +55,37 @@ const modified = (index: number): Record<string, unknown> => Object.fromEntries(
 const filaments: string[] = project.filament_settings_id;
 if (!Array.isArray(filaments) || !filaments.length || filaments.some((name) => typeof name !== "string" || !name))
   throw new Error(`${file}: filament_settings_id must name the selected filaments. Artifacts: ${out}`);
+
+function filamentOverrides(filamentIndex: number): Record<string, unknown> {
+  const settings = modified(filamentIndex + 1);
+  if (filaments.length === 1) return settings;
+
+  for (const [key, value] of Object.entries(settings)) {
+    if (!Array.isArray(value)) continue; // Scalar options apply to every selected material.
+    if (key === "compatible_printers" || key === "compatible_prints")
+      throw new Error(`${file}: project-wide ${key} cannot be assigned to individual filament presets. Artifacts: ${out}`);
+    if (value.length === 1) continue; // One explicitly shared value.
+    // With one row per filament Bambu scatters project vectors by ordinal. Its
+    // multi-variant mode uses different indices for different option types.
+    const owners = project.filament_self_index;
+    const variants = project.filament_extruder_variant;
+    const oneRowPerFilament = (owners === undefined || Array.isArray(owners) && owners.length === filaments.length
+      && owners.every((owner, index) => owner === index + 1 || owner === String(index + 1)))
+      && (variants === undefined ? project.extruder_variant_list === undefined
+        : Array.isArray(variants) && variants.length === filaments.length);
+    if (value.length !== filaments.length || !oneRowPerFilament)
+      throw new Error(`${file}: cannot map ${key} (${value.length} values) unambiguously to ${filaments.length} filament presets and their extruder variants. Artifacts: ${out}`);
+    settings[key] = [value[filamentIndex]];
+  }
+  return settings;
+}
+
 const system = { from: "system", instantiation: "true" };
 const write = async (name: string, config: object) => { await Bun.write(join(out, name), JSON.stringify(config)); return join(out, name); };
-const machine = await write("machine.json", { ...flatten("machine", project.printer_settings_id), ...modified(filaments.length + 1), ...system });
-const process_ = await write("process.json", { ...flatten("process", project.print_settings_id), ...modified(0), ...system });
+const machine = await write("machine.json", { ...presets.resolve("machine", project.printer_settings_id), ...modified(filaments.length + 1), ...system });
+const process_ = await write("process.json", { ...presets.resolve("process", project.print_settings_id), ...modified(0), ...system });
 const filamentFiles = await Promise.all(filaments.map((name, index) =>
-  write(`filament-${index + 1}.json`, { ...flatten("filament", name), ...modified(index + 1), ...system })));
+  write(`filament-${index + 1}.json`, { ...presets.resolve("filament", name), ...filamentOverrides(index), ...system })));
 for (const [label, index] of [["process", 0], ...filaments.map((name, i) => [name, i + 1] as const), ["printer", filaments.length + 1]] as const)
   console.log(`${label}: ${Object.keys(modified(index as number)).join(", ") || "(no modified keys)"}`);
 

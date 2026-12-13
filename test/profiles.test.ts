@@ -10,7 +10,9 @@ const P2S = "Bambu Lab P2S 0.4 nozzle", H2D = "Bambu Lab H2D 0.4 nozzle";
 const parse = (bytes: Uint8Array) => JSON.parse(new TextDecoder().decode(bytes));
 
 test("the catalogue covers every Bambu Lab printer with four nozzles each", () => {
-  expect(printersOf(index)).toHaveLength(14);
+  expect(printersOf(index)).toHaveLength(16);
+  expect(printersOf(index)).toContain("Bambu Lab P3C");
+  expect(printersOf(index)).toContain("Bambu Lab H3C");
   for (const printer of printersOf(index)) expect(machinesFor(index, printer).map((m) => m.nozzle).sort(), printer).toEqual(["0.2", "0.4", "0.6", "0.8"]);
 });
 

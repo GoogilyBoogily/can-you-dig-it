@@ -1,3 +1,4 @@
+import { uniformFixtureUrl } from "./uniform-fixtures";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { chromium, type Browser, type Page } from "playwright";
 import { serveDist } from "../dev";
@@ -89,12 +90,13 @@ test("choosing print settings preserves an actionable worker startup failure", a
   try {
     await localFonts(page);
     await page.route("**/worker.js", route => route.abort("failed"));
-    await page.goto(`${address}#w=160&d=305&h=254`, { waitUntil: "domcontentloaded" });
+    await page.goto(address, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.getElementById("status")?.textContent?.includes("geometry engine failed to start"));
     const workerFailure = await page.locator("#status").textContent();
     await page.waitForFunction(() => (document.getElementById("pickPrinter") as HTMLSelectElement).options.length > 1);
     await page.selectOption("#pickPrinter", "Bambu Lab P2S");
-    await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get("machine") === "Bambu Lab P2S 0.4 nozzle");
+    expect(await page.inputValue("#pickNozzle")).toBe("Bambu Lab P2S 0.4 nozzle");
+    expect(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("machine")).toBeNull();
     expect(await page.locator("#profileNow").textContent()).toContain("Using settings from Bambu Lab P2S");
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem("can-you-dig-it.profile")!).name)).toContain("Bambu Lab P2S");
     expect(await page.locator("#form [name='bedX']").inputValue()).toBe("256");
@@ -134,7 +136,7 @@ test("phone task navigation scrolls and focuses destinations while preserving th
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   try {
     await localFonts(page);
-    await page.goto(`${address}#w=160&d=305&h=254&pattern=slat&slope=1&cover=off`, { waitUntil: "domcontentloaded" }); await ready(page);
+    await page.goto(uniformFixtureUrl(`${address}#w=168&d=305&h=254&pattern=slat&slope=1&cover=off`, { style: "cascade", tiers: 3, lanesWide: 1, length: 287 }), { waitUntil: "domcontentloaded" }); await ready(page);
     await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get("pattern") === "slat");
     await page.locator("nav.task-navigation button:not(.skip-preview)[data-navigate='setup']").click();
     const shelfWidth = page.locator("#form [name='w']");
@@ -162,7 +164,7 @@ test("optional settings start closed and disclose the retained feeding, appearan
   const page = await browser.newPage();
   try {
     await localFonts(page);
-    await page.goto(`${address}#w=160&d=305&h=254&pattern=slat&design=minimal&slope=1&fit=0.1`, { waitUntil: "domcontentloaded" }); await ready(page);
+    await page.goto(uniformFixtureUrl(`${address}#w=168&d=305&h=254&pattern=slat&design=minimal&slope=1&fit=0.1`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }), { waitUntil: "domcontentloaded" }); await ready(page);
     const groups = [
       { identifier: "feedingOptions", fields: ["cascade", "cover", "rearLoad", "slope", "lipGap"] },
       { identifier: "appearanceOptions", fields: ["design", "pattern", "solid", "hexR", "hexAuto"] },
@@ -199,7 +201,7 @@ test("loading guidance respects a missing cover and shallow shelves explain thei
   const page = await browser.newPage();
   try {
     await localFonts(page);
-    await page.goto(`${address}#w=300&d=520&h=300&cascade=on&cover=off`, { waitUntil: "domcontentloaded" }); await ready(page);
+    await page.goto(uniformFixtureUrl(`${address}#w=300&d=520&h=300&cascade=on&cover=off`, { style: "cascade", tiers: 3, lanesWide: 2, length: 487 }), { waitUntil: "domcontentloaded" }); await ready(page);
     await page.locator(".layout").filter({ hasText: "auto-feed" }).first().click(); await ready(page);
     const summary = await page.locator("#summary").textContent();
     expect(summary).toContain("Load from");
@@ -223,7 +225,7 @@ test("real part tabs support keyboard selection and the camera works without poi
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   try {
     await localFonts(page);
-    await page.goto(`${address}#w=160&d=305&h=254`, { waitUntil: "domcontentloaded" }); await ready(page);
+    await page.goto(uniformFixtureUrl(`${address}#w=168&d=305&h=254`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }), { waitUntil: "domcontentloaded" }); await ready(page);
     const tabs = page.locator("#tabs [role='tab']");
     const assembly = page.locator("#tabs [data-key='assembly']");
     expect(await tabs.count()).toBeGreaterThan(2);
@@ -318,7 +320,7 @@ test("a process-only edit in Setup updates estimates without requesting new geom
         }
       };
     });
-    await page.goto(`${address}#w=160&d=305&h=254`, { waitUntil: "domcontentloaded" });
+    await page.goto(uniformFixtureUrl(`${address}#w=168&d=305&h=254`, { style: "cascade", tiers: 2, lanesWide: 1, length: 287 }), { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => (document.getElementById("pickPrinter") as HTMLSelectElement).options.length > 1);
     await page.selectOption("#pickPrinter", "Bambu Lab P2S");
     await page.waitForFunction(() => (document.getElementById("pickProcess") as HTMLSelectElement).options.length > 1);
@@ -339,7 +341,14 @@ test("a process-only edit in Setup updates estimates without requesting new geom
     await page.evaluate(() => (window as unknown as { releaseEstimate(): void }).releaseEstimate());
     await ready(page);
     expect(await page.locator("#dl3mf").evaluate(element => element === document.activeElement)).toBe(true);
-    await page.waitForFunction(value => new URLSearchParams(location.hash.slice(1)).get("process") === value, nextProcess);
+    const localUrl = page.url();
+    expect(new URLSearchParams(new URL(localUrl).hash.slice(1)).get("process")).toBeNull();
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.click("#share");
+    await page.waitForFunction(() => document.getElementById("status")!.textContent === "Link copied.");
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(new URLSearchParams(new URL(copied).hash.slice(1)).get("process")).toBe(nextProcess);
+    expect(page.url()).toBe(localUrl);
     expect(await page.evaluate(() => (window as unknown as { geometryRequests: number }).geometryRequests)).toBe(before.geometry);
     expect(await page.evaluate(() => (window as unknown as { estimateRequests: number }).estimateRequests)).toBeGreaterThan(before.estimates);
     expect(await page.locator("#pickProcess").inputValue()).toBe(nextProcess);
